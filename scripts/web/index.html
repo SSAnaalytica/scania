@@ -1,0 +1,2968 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analitik - Gestor de Carga y Validación de Escaneos</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #07090e;
+      --bg-panel: #0d121d;
+      --bg-card: #121826;
+      --bg-card-hover: #162033;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-focus: #0ea5e9;
+      --accent-cyan: #06b6d4;
+      --accent-blue: #3b82f6;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+      --shadow-glow: 0 0 20px rgba(14, 165, 233, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Top Navigation / Header */
+    header {
+      background: rgba(13, 18, 29, 0.9);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 0.75rem 1.5rem;
+    }
+
+    .header-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+    }
+
+    .brand-icon svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 2;
+    }
+
+    .brand-text h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(to right, #ffffff, #93c5fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-text p {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Live Status Indicators in Header */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.8rem;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.35rem 0.75rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    .status-pill strong {
+      color: var(--text-main);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+    }
+
+    .status-dot.pulsing {
+      animation: pulse-dot 2s infinite ease-in-out;
+    }
+
+    @keyframes pulse-dot {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.4;
+        transform: scale(0.85);
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: var(--radius-sm);
+      transition: all 0.2s ease;
+      font-weight: 500;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 0.5rem 0.85rem;
+      font-size: 0.8rem;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-admin {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      padding: 0.5rem 0.85rem;
+      font-size: 0.8rem;
+    }
+
+    .btn-admin:hover {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.5);
+    }
+
+    .btn-admin.active {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: white;
+      padding: 0.5rem 1rem;
+      font-size: 0.85rem;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #0369a1, #0284c7);
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: white;
+      padding: 0.75rem 1.4rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-success:hover {
+      background: linear-gradient(135deg, #047857, #059669);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.55);
+      transform: translateY(-1px);
+    }
+
+    /* Tabs Bar */
+    .tabs-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 1.5rem;
+    }
+
+    .tabs-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      gap: 1.5rem;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 0.85rem 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      color: var(--accent-cyan);
+      border-bottom-color: var(--accent-cyan);
+    }
+
+    .tab-badge {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 9999px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+    }
+
+    .tab-badge.pending {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .tab-badge.uploading {
+      background: rgba(6, 182, 212, 0.2);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+
+    .tab-badge.archived {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    /* Main Content Layout */
+    main {
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+      animation: fadeIn 0.2s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Dev / Path Notice Banner */
+    .notice-banner {
+      background: rgba(14, 165, 233, 0.1);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      border-radius: var(--radius-md);
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: #bae6fd;
+    }
+
+    .notice-banner.warning {
+      background: rgba(245, 158, 11, 0.1);
+      border-color: rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+    }
+
+    /* Cards Grid for Pending Scans */
+    .scans-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .scan-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-card);
+      transition: all 0.2s ease;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 1.75rem;
+    }
+
+    .scan-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      background: var(--bg-card-hover);
+    }
+
+    /* Left Side: Images (Label & Micro) */
+    .scan-images-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .images-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .image-box {
+      background: #090d15;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .image-box-header {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.45rem 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .image-container {
+      height: 220px;
+      background: #05070b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: zoom-in;
+      overflow: hidden;
+    }
+
+    .image-container img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      transition: transform 0.3s ease;
+    }
+
+    .image-container:hover img {
+      transform: scale(1.05);
+    }
+
+    .zoom-hint-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      color: white;
+      font-size: 0.8rem;
+      gap: 0.4rem;
+      pointer-events: none;
+      text-align: center;
+      padding: 0.5rem;
+    }
+
+    .image-container:hover .zoom-hint-overlay {
+      opacity: 1;
+    }
+
+    .micro-card-badge {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      right: 6px;
+      background: rgba(14, 165, 233, 0.9);
+      backdrop-filter: blur(4px);
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 4px 6px;
+      border-radius: 4px;
+      text-align: center;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Right Side: Data & Renaming Form */
+    .scan-details-section {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+
+    .scan-header-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .scan-status-badge {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .scan-status-badge.verdict-optima {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .scan-status-badge.verdict-reescaneo {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .scan-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      word-break: break-all;
+    }
+
+    .metadata-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .meta-tag {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-sm);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Clean Renaming Form Box */
+    .rename-form-box {
+      background: rgba(14, 165, 233, 0.04);
+      border: 1px solid rgba(14, 165, 233, 0.25);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #bae6fd;
+      margin-bottom: 0.4rem;
+    }
+
+    .input-rename {
+      width: 100%;
+      background: #090e18;
+      border: 1.5px solid rgba(14, 165, 233, 0.4);
+      border-radius: var(--radius-sm);
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 600;
+      padding: 0.7rem 0.9rem;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .input-rename:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .format-hint-text {
+      font-size: 0.75rem;
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Admin-only advanced controls in rename box */
+    .admin-advanced-controls {
+      display: none;
+      flex-direction: column;
+      gap: 0.6rem;
+      padding-top: 0.6rem;
+      border-top: 1px dashed rgba(255, 255, 255, 0.1);
+    }
+
+    .admin-advanced-controls.visible {
+      display: flex;
+    }
+
+    .quick-tools {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-chip:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      accent-color: var(--accent-cyan);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      margin-top: 0.5rem;
+    }
+
+    /* Stats Counter Strip: Laminillas en Lista vs Laminillas Cargadas */
+    .stats-counter-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-counter-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1.1rem 1.35rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    .stat-counter-card:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+      transform: translateY(-2px);
+    }
+
+    .stat-counter-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 4.5px;
+    }
+
+    .stat-counter-card.highlight-blue::before {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+    }
+
+    .stat-counter-card.highlight-amber::before {
+      background: linear-gradient(180deg, #fbbf24, #d97706);
+    }
+
+    .stat-counter-card.highlight-emerald::before {
+      background: linear-gradient(180deg, #34d399, #059669);
+    }
+
+    .stat-counter-card.highlight-purple::before {
+      background: linear-gradient(180deg, #a855f7, #7c3aed);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      color: white;
+      padding: 0.6rem 1rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-danger:hover {
+      background: linear-gradient(135deg, #be123c, #9f1239);
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .btn-danger:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .stuck-timer-badge {
+      font-size: 0.75rem;
+      color: var(--accent-amber);
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      padding: 0.35rem 0.65rem;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-weight: 500;
+    }
+
+    .scan-status-badge.verdict-stuck {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+
+    .stat-counter-icon {
+      font-size: 1.85rem;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .stat-counter-info {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .stat-counter-value {
+      font-size: 2rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      color: #ffffff;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-counter-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    .stat-counter-sub {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      margin-top: 3px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Badges & Button States for Capturing Scans */
+    .scan-status-badge.verdict-writing {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.5);
+      animation: pulse-glow 2s infinite ease-in-out;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; border-color: rgba(245, 158, 11, 0.6); }
+      50% { opacity: 0.7; border-color: rgba(245, 158, 11, 0.25); }
+    }
+
+    .btn-disabled {
+      background: rgba(255, 255, 255, 0.05) !important;
+      border: 1px dashed rgba(255, 255, 255, 0.2) !important;
+      color: var(--text-muted) !important;
+      cursor: not-allowed !important;
+      box-shadow: none !important;
+      transform: none !important;
+      padding: 0.75rem 1.4rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .spinner-small {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(245, 158, 11, 0.3);
+      border-top-color: #fbbf24;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+
+    /* Empty States */
+    .empty-state {
+      background: var(--bg-card);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 4rem 2rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .empty-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+    }
+
+    .empty-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .empty-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      max-width: 450px;
+    }
+
+    /* Tables */
+    .data-table-container {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+
+    .data-table th {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.85rem 1rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .data-table td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      color: var(--text-main);
+    }
+
+    .data-table tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    /* Retention countdown */
+    .retention-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      width: 160px;
+    }
+
+    .retention-bar-track {
+      background: rgba(255, 255, 255, 0.1);
+      height: 6px;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .retention-bar-fill {
+      background: var(--accent-emerald);
+      height: 100%;
+    }
+
+    .retention-bar-fill.warning {
+      background: var(--accent-amber);
+    }
+
+    .retention-bar-fill.danger {
+      background: var(--accent-rose);
+    }
+
+    /* Live Terminal */
+    .terminal-window {
+      background: #05080f;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .terminal-header {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.6rem 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .terminal-body {
+      padding: 1rem;
+      height: 380px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #94a3b8;
+    }
+
+    .log-line {
+      margin-bottom: 0.2rem;
+    }
+
+    .log-line.info {
+      color: #94a3b8;
+    }
+
+    .log-line.success {
+      color: #34d399;
+    }
+
+    .log-line.warn {
+      color: #fbbf24;
+    }
+
+    .log-line.error {
+      color: #f87171;
+    }
+
+    /* Modals Base */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      max-width: 90vw;
+      max-height: 90vh;
+      width: 1000px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-card.small {
+      width: 440px;
+    }
+
+    .modal-header {
+      padding: 0.9rem 1.4rem;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-viewer-area {
+      background: #020408;
+      height: 65vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    .modal-viewer-area img {
+      max-width: 95%;
+      max-height: 95%;
+      object-fit: contain;
+      transform-origin: center center;
+      transition: transform 0.15s ease-out;
+    }
+
+    .modal-toolbar {
+      padding: 0.75rem 1.5rem;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3.5px solid rgba(14, 165, 233, 0.2);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Settings Tab */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    .settings-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+    }
+
+    .settings-card h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .setting-item {
+      margin-bottom: 0.85rem;
+    }
+
+    .setting-item label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .setting-input {
+      width: 100%;
+      background: #090e18;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-main);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      padding: 0.5rem 0.75rem;
+      outline: none;
+    }
+
+    .setting-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    /* Toast Container */
+    #toast-container {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .toast {
+      background: #111827;
+      border: 1px solid var(--border-subtle);
+      color: white;
+      padding: 0.85rem 1.2rem;
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.85rem;
+      min-width: 280px;
+      animation: slideIn 0.25s ease-out;
+    }
+
+    .toast.success {
+      border-left: 4px solid var(--accent-emerald);
+    }
+
+    .toast.error {
+      border-left: 4px solid var(--accent-rose);
+    }
+
+    .toast.info {
+      border-left: 4px solid var(--accent-cyan);
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 1024px) {
+      .scan-card {
+        grid-template-columns: 1fr;
+      }
+
+      .settings-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .modal-card.wsi-full {
+        width: 98vw;
+        height: 96vh;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="header-container">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+            </path>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Analitik Scanner Station</h1>
+          <p>Módulo de Inspección, Calidad WSI y Validación de Muestras</p>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div class="status-pill">
+          <span class="status-dot pulsing" id="dot-service"></span>
+          <span>Escáner: <strong id="lbl-status">En Línea 24/7</strong></span>
+        </div>
+        <!-- Remote pill: only visible in admin mode -->
+        <div class="status-pill" id="pill-remote" style="display: none;">
+          <span>Remote: <strong id="lbl-remote">idr:analitik / lab2</strong></span>
+        </div>
+        <!-- Transfer mode pill: only visible in admin mode -->
+        <div class="status-pill admin-only" id="pill-transfer-mode" style="display: none;">
+          <span>Modo Servidor: <strong id="lbl-transfer-mode">Mover</strong></span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Admin toggle button -->
+        <button class="btn-admin" id="btn-admin-auth">
+          <span id="admin-lock-icon">🔒</span>
+          <span id="admin-btn-text">Admin</span>
+        </button>
+
+        <button class="btn-secondary" id="btn-refresh" title="Actualizar datos">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 4v6h-6"></path>
+            <path d="M1 20v-6h6"></path>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          Actualizar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tabs Navigation -->
+  <div class="tabs-bar">
+    <div class="tabs-container">
+      <button class="tab-btn active" data-tab="tab-pending">
+        <span>1. Muestras por Revisar</span>
+        <span class="tab-badge pending" id="badge-pending-count">0</span>
+      </button>
+      <button class="tab-btn" data-tab="tab-upload">
+        <span>2. Cola de Carga (D:\upload)</span>
+        <span class="tab-badge uploading" id="badge-upload-count">0</span>
+      </button>
+      <button class="tab-btn" data-tab="tab-archive">
+        <span>3. Archivo Histórico (30 Días)</span>
+        <span class="tab-badge archived" id="badge-archive-count">0</span>
+      </button>
+      <!-- Admin-only tabs -->
+      <button class="tab-btn admin-only" data-tab="tab-logs" style="display: none;">
+        <span>4. Logs en Vivo</span>
+      </button>
+      <button class="tab-btn admin-only" data-tab="tab-settings" style="display: none;">
+        <span>⚙️ Configuración</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content Area -->
+  <main>
+
+    <!-- Path Notice Banner -->
+    <div class="notice-banner" id="banner-dev" style="display: none;">
+      <div>
+        <strong id="banner-title">Modo Local:</strong>
+        <span id="banner-desc">Rutas operando con éxito.</span>
+      </div>
+      <button class="btn-secondary admin-only" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; display: none;"
+        onclick="switchTab('tab-settings')">Ajustar Rutas</button>
+    </div>
+
+    <!-- CONTADOR DE CARGA: LAMINILLAS EN LISTA VS LAMINILLAS CARGADAS VS RESULTADOS IA -->
+    <div class="stats-counter-strip">
+      <div class="stat-counter-card highlight-blue">
+        <div class="stat-counter-icon">📋</div>
+        <div class="stat-counter-info">
+          <span class="stat-counter-value" id="cnt-in-list">0</span>
+          <span class="stat-counter-label">Laminillas en Lista</span>
+          <span class="stat-counter-sub" id="cnt-in-list-sub">0 por validar • 0 en cola</span>
+        </div>
+      </div>
+
+      <div class="stat-counter-card highlight-amber" id="card-capturing" style="display: none;">
+        <div class="stat-counter-icon pulsing">🟡</div>
+        <div class="stat-counter-info">
+          <span class="stat-counter-value" id="cnt-capturing">0</span>
+          <span class="stat-counter-label">En Captura Activa</span>
+          <span class="stat-counter-sub">El escáner está guardando archivos</span>
+        </div>
+      </div>
+
+      <div class="stat-counter-card highlight-emerald">
+        <div class="stat-counter-icon">☁️</div>
+        <div class="stat-counter-info">
+          <span class="stat-counter-value" id="cnt-uploaded">0</span>
+          <span class="stat-counter-label">Laminillas Cargadas</span>
+          <span class="stat-counter-sub" id="cnt-uploaded-sub">0 en archivo histórico</span>
+        </div>
+      </div>
+
+      <div class="stat-counter-card highlight-purple" id="card-ai-analyzed" title="Cantidad de carpetas de análisis contabilizadas en resultados_IA del servidor">
+        <div class="stat-counter-icon">🧠</div>
+        <div class="stat-counter-info">
+          <span class="stat-counter-value" id="cnt-ai-analyzed">0</span>
+          <span class="stat-counter-label">Imágenes Analizadas (IA)</span>
+          <span class="stat-counter-sub" id="cnt-ai-analyzed-sub">Resultados en servidor</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 1: PENDING SCANS (D:\picture) -->
+    <div class="tab-pane active" id="tab-pending">
+      <!-- Toolbar Header -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+          <h2 style="font-size: 1.15rem; font-weight: 700;">Muestras por Validar</h2>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">
+            Valide la etiqueta física, nombre y calidad celular WSI antes de transferir a la cola de carga.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+          <!-- Admin-only duplicate purge tool -->
+          <button type="button" class="btn-secondary admin-only" id="btn-open-duplicates" style="display: none; padding: 0.5rem 0.85rem; font-size: 0.82rem; font-weight: 600; border-color: rgba(6, 182, 212, 0.4); color: #7dd3fc;" title="Escanear muestras locales que ya existen en el servidor para eliminarlas de la carpeta local">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path></svg>
+            Depurar Duplicados Servidor
+          </button>
+
+          <button type="button" class="btn-primary" id="btn-auto-review" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: 1px solid rgba(245, 158, 11, 0.5); box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35); font-weight: 600; display: inline-flex; align-items: center; gap: 0.5rem;" title="Pasa todas las imágenes pendientes a D:\upload sin revisión individual (Protegido por contraseña)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            Revisión Automática
+          </button>
+        </div>
+      </div>
+
+      <div id="pending-container" class="scans-list"></div>
+    </div>
+
+    <!-- TAB 2: UPLOAD QUEUE (D:\upload) -->
+    <div class="tab-pane" id="tab-upload">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div>
+          <h2 style="font-size: 1.1rem; font-weight: 600;">Cola de Carga Activa</h2>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">Las carpetas validadas aquí se transfieren a la nube
+            automáticamente.</p>
+        </div>
+        <button class="btn-primary" id="btn-force-upload">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          Subir Todo Ahora
+        </button>
+      </div>
+
+      <div class="data-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Carpeta / Muestra</th>
+              <th>Archivo TIFF</th>
+              <th>Ruta Destino (Filtro IA)</th>
+              <th>Tamaño</th>
+              <th>Estado de Carga</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="upload-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: ARCHIVE (D:\archive, 30 days) -->
+    <div class="tab-pane" id="tab-archive">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div>
+          <h2 style="font-size: 1.1rem; font-weight: 600;">Archivo Local de Escaneos</h2>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">Las muestras se conservan por 30 días posteriores a la
+            subida y luego se eliminan automáticamente.</p>
+        </div>
+        <button class="btn-secondary" id="btn-run-cleanup" title="Ejecuta la purga de archivos con más de 30 días">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+          Limpiar Antiguos (>30 días)
+        </button>
+      </div>
+
+      <div class="data-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Muestra Archivada</th>
+              <th>Fecha de Archivo</th>
+              <th>Tamaño</th>
+              <th>Retención (30 días)</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="archive-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: LIVE LOGS (ADMIN ONLY) -->
+    <div class="tab-pane" id="tab-logs">
+      <div class="terminal-window">
+        <div class="terminal-header">
+          <span>Terminal de Eventos y Rclone</span>
+          <button class="btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.7rem;" id="btn-clear-logs">Limpiar
+            Consola</button>
+        </div>
+        <div class="terminal-body" id="terminal-body">
+          <div class="log-line info">[SISTEMA] Iniciando monitor de carga Analitik...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: SETTINGS (ADMIN ONLY) -->
+    <div class="tab-pane" id="tab-settings">
+      <div class="settings-grid">
+        <div class="settings-card">
+          <h3>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            Directorios de Trabajo
+          </h3>
+          <div class="setting-item">
+            <label>Directorio de Escaneos Nuevos (SOURCE_DIR):</label>
+            <input type="text" class="setting-input" id="cfg-source-dir" value="" placeholder="D:\picture">
+          </div>
+          <div class="setting-item">
+            <label>Directorio de Cola de Subida (UPLOAD_DIR):</label>
+            <input type="text" class="setting-input" id="cfg-upload-dir" value="" placeholder="D:\upload">
+          </div>
+          <div class="setting-item">
+            <label>Directorio de Archivo Histórico (ARCHIVE_DIR):</label>
+            <input type="text" class="setting-input" id="cfg-archive-dir" value="" placeholder="D:\archive">
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+            </svg>
+            Configuración Rclone, Filtro IA & Retención
+          </h3>
+          <div class="setting-item">
+            <label>Ejecutable de Rclone (RCLONE_EXE):</label>
+            <input type="text" class="setting-input" id="cfg-rclone-exe" value="" placeholder="C:\rclone\rclone.exe">
+          </div>
+          <div class="setting-item">
+            <label>Nombre del Remoto Rclone (RCLONE_REMOTE):</label>
+            <input type="text" class="setting-input" id="cfg-rclone-remote" value="" placeholder="Ej: bioscan">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="setting-item">
+              <label>Carpeta Destino CON IA (UPLOAD_PREFIX):</label>
+              <input type="text" class="setting-input" id="cfg-upload-prefix" value="" placeholder="Ej: imagenes_escaner">
+              <p style="font-size: 0.7rem; color: #38bdf8; margin-top: 3px;">Para A-, D-, etc. (se analizan con IA)</p>
+            </div>
+            <div class="setting-item">
+              <label>Carpeta Destino SIN IA (NO_AI_FOLDER):</label>
+              <input type="text" class="setting-input" id="cfg-no-ai-folder" value="" placeholder="Ej: imagenes_analizadas">
+              <p style="font-size: 0.7rem; color: #34d399; margin-top: 3px;">Directo sin pasar por servidor IA</p>
+            </div>
+          </div>
+          <div class="setting-item">
+            <label>Prefijo(s) de Filtro SIN IA (NO_AI_PREFIX):</label>
+            <input type="text" class="setting-input" id="cfg-no-ai-prefix" value="" placeholder="Ej: CP-">
+            <p style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">
+              Las muestras que inicien con este prefijo (ej. <code>CP-</code>, separados por coma si hay varios) se envían directamente a <code id="lbl-preview-no-ai">bioscan:imagenes_analizadas</code>. Las demás van a <code id="lbl-preview-ai">bioscan:imagenes_escaner</code>.
+            </p>
+          </div>
+          <div class="setting-item">
+            <label>Días de Retención en Archivo (CLEANUP_DAYS):</label>
+            <input type="number" class="setting-input" id="cfg-cleanup-days" value="30">
+          </div>
+          <div class="setting-item">
+            <label>Modo de Transferencia al Servidor:</label>
+            <select class="setting-input" id="cfg-transfer-mode" style="cursor: pointer;">
+              <option value="move">Mover al Servidor (Move - recomendado, libera espacio local tras subir)</option>
+              <option value="copy">Copiar al Servidor (Copy - conserva originales en D:\picture)</option>
+            </select>
+          </div>
+          <div class="setting-item">
+            <label>Ruta de Resultados IA en Servidor (resultados_IA):</label>
+            <input type="text" class="setting-input" id="cfg-ai-results-path" value="" placeholder="Ej: bioscan:analitik/resultados_IA o \\servidor\resultados_IA">
+            <p style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">
+              Ruta en el servidor donde la app externa AI_server_sync deposita los resultados. En Rclone use formato sin diagonal inicial: <code>remoto:bucket/carpeta</code>.
+            </p>
+          </div>
+          <div style="margin-top: 1rem; text-align: right;">
+            <button class="btn-primary" id="btn-save-settings">Guardar Cambios</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- LIGHTBOX / ZOOM MODAL (LABEL) -->
+  <div class="modal-overlay" id="modal-lightbox">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-title" style="font-size: 1rem; font-weight: 600;">Inspección de Etiqueta</h3>
+          <p id="modal-sub" style="font-size: 0.75rem; color: var(--text-muted);">Usa la rueda del ratón para hacer zoom
+          </p>
+        </div>
+        <button class="btn-secondary" id="btn-modal-close" style="padding: 0.35rem 0.65rem;">✕ Cerrar</button>
+      </div>
+      <div class="modal-viewer-area" id="modal-viewport">
+        <img id="modal-img" src="" alt="Zoom Image">
+      </div>
+      <div class="modal-toolbar">
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn-secondary" id="btn-zoom-out">- Zoom</button>
+          <button class="btn-secondary" id="btn-zoom-in">+ Zoom</button>
+          <button class="btn-secondary" id="btn-zoom-reset">100%</button>
+          <button class="btn-secondary" id="btn-toggle-contrast">⚡ Alto Contraste</button>
+        </div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);" id="zoom-level-text">Zoom: 100%</div>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- ADMIN AUTH MODAL -->
+  <div class="modal-overlay" id="modal-admin-auth">
+    <div class="modal-card small">
+      <div class="modal-header">
+        <h3 style="font-size: 1rem; font-weight: 600;">Acceso de Administrador</h3>
+        <button class="btn-secondary" id="btn-admin-modal-close" style="padding: 0.35rem 0.65rem;">✕</button>
+      </div>
+      <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+        <p style="font-size: 0.85rem; color: var(--text-muted);">
+          Ingrese la contraseña de administrador para desbloquear configuraciones avanzadas, logs y nombre del bucket
+          remoto:
+        </p>
+        <input type="password" id="input-admin-password" class="setting-input" placeholder="Contraseña..."
+          style="font-size: 1rem; padding: 0.65rem;">
+        <div id="admin-auth-error" style="display: none; color: #f87171; font-size: 0.8rem;">Contraseña incorrecta.
+          Intente nuevamente.</div>
+        <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem;">
+          <button class="btn-secondary" id="btn-admin-cancel">Cancelar</button>
+          <button class="btn-primary" id="btn-admin-submit">Desbloquear</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTO REVIEW CONFIRMATION MODAL -->
+  <div class="modal-overlay" id="modal-auto-review">
+    <div class="modal-card small">
+      <div class="modal-header">
+        <h3 style="font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; color: #fbbf24;">
+          <span>⚡</span> Revisión Automática (Paso Masivo)
+        </h3>
+        <button class="btn-secondary" id="btn-auto-review-close" style="padding: 0.35rem 0.65rem;">✕</button>
+      </div>
+      <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+        <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 0.85rem; font-size: 0.82rem; color: #fde68a; line-height: 1.4;">
+          ⚠️ <strong>Atención:</strong> Esta acción pasará <strong>todas</strong> las imágenes pendientes (<span id="auto-review-count" style="font-weight:700;">0</span>) directamente a la cola de carga (D:\upload) sin revisión manual individual.
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-muted);">
+          Por seguridad, ingrese la contraseña de administrador para autorizar la operación:
+        </p>
+        <input type="password" id="input-auto-review-pass" class="setting-input" placeholder="Contraseña de administrador..." style="font-size: 1rem; padding: 0.65rem;">
+        <div id="auto-review-error" style="display: none; color: #f87171; font-size: 0.8rem;">Contraseña incorrecta. Intente nuevamente.</div>
+        <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem;">
+          <button class="btn-secondary" id="btn-auto-review-cancel">Cancelar</button>
+          <button class="btn-primary" id="btn-auto-review-submit" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: 1px solid rgba(245, 158, 11, 0.5);">
+            ⚡ Autorizar y Pasar Todo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE STUCK SCAN MODAL -->
+  <div class="modal-overlay" id="modal-delete-stuck">
+    <div class="modal-card small">
+      <div class="modal-header">
+        <h3 style="font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; color: #f87171;">
+          <span>🗑️</span> Borrar Registro Atascado
+        </h3>
+        <button class="btn-secondary" id="btn-delete-stuck-close" style="padding: 0.35rem 0.65rem;">✕</button>
+      </div>
+      <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+        <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 0.85rem; font-size: 0.82rem; color: #fca5a5; line-height: 1.4;">
+          ⚠️ <strong>Confirmación requerida:</strong> La carpeta <strong id="delete-stuck-name" style="color:white; word-break:break-all;"></strong> ha estado en proceso por más de 5 minutos y el escáner no generó ninguna imagen válida.
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-muted);">
+          ¿Desea eliminar definitivamente esta carpeta atascada de la ruta local? Esta acción liberará el espacio y quitará el registro de la lista.
+        </p>
+        <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem;">
+          <button class="btn-secondary" id="btn-delete-stuck-cancel">Cancelar</button>
+          <button class="btn-danger" id="btn-delete-stuck-confirm">
+            🗑️ Sí, Eliminar Carpeta
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DUPLICATES PURGE MODAL -->
+  <div class="modal-overlay" id="modal-duplicates">
+    <div class="modal-card" style="width: 840px; max-width: 95vw;">
+      <div class="modal-header">
+        <h3 style="font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; color: #38bdf8;">
+          <span>🧹</span> Depurar Muestras Existentes en Servidor
+        </h3>
+        <button class="btn-secondary" id="btn-duplicates-close" style="padding: 0.35rem 0.65rem;">✕</button>
+      </div>
+      <div style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; max-height: 75vh; overflow-y: auto;">
+        <div style="background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.25); border-radius: 8px; padding: 0.85rem; font-size: 0.82rem; color: #bae6fd; line-height: 1.4;">
+          🔍 Compara las muestras existentes en la carpeta local (<code id="dup-local-dir">D:\picture</code>) con las carpetas ya subidas al servidor remoto (<code id="dup-remote-path">idr:analitik</code>). Las coincidencias encontradas pueden ser eliminadas de la PC local para recuperar espacio en disco.
+        </div>
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <button class="btn-primary" id="btn-run-duplicates-scan" style="font-size: 0.82rem; padding: 0.45rem 0.85rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path></svg>
+            Escanear Duplicados Ahora
+          </button>
+          <span id="dup-summary-status" style="font-size: 0.8rem; color: var(--text-muted); font-weight: 500;">Listo para iniciar escaneo</span>
+        </div>
+
+        <div class="data-table-container" style="max-height: 320px; overflow-y: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 36px; text-align: center;"><input type="checkbox" id="chk-dup-select-all" checked></th>
+                <th>Carpeta Local</th>
+                <th>Coincidencia en Servidor</th>
+                <th>Tamaño</th>
+                <th>Fecha Modificación</th>
+              </tr>
+            </thead>
+            <tbody id="duplicates-table-body">
+              <tr>
+                <td colspan="5" style="text-align: center; padding: 2.5rem; color: var(--text-dim);">
+                  Haga clic en 'Escanear Duplicados Ahora' para consultar las muestras ya respaldadas en el servidor.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-subtle); padding-top: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+          <span id="dup-selection-info" style="font-size: 0.82rem; color: #f1f5f9; font-weight: 600;">0 seleccionadas</span>
+          <div style="display: flex; gap: 0.5rem;">
+            <button class="btn-secondary" id="btn-duplicates-cancel">Cerrar</button>
+            <button class="btn-danger" id="btn-duplicates-delete" disabled>
+              🗑️ Borrar Seleccionadas de Local
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- JavaScript Application Logic -->
+  <script>
+    const ADMIN_PASSWORD = 'adminspin#123';
+
+    let state = {
+      pendingScans: [],
+      uploadQueue: [],
+      archiveScans: [],
+      systemStatus: {},
+      autoRefreshInterval: null,
+      activeTab: 'tab-pending',
+      isAdmin: localStorage.getItem('analitik_admin') === 'true',
+      userEdits: {},     // scanName -> user modified input string
+      verdicts: {},      // scanName -> 'optima' | 'reescaneo'
+      currentWsiScan: null
+    };
+
+    // Zoom state for label lightbox
+    let zoomLevel = 1.0;
+    let highContrast = false;
+
+    // OpenSeadragon instance
+    let wsiViewerInstance = null;
+
+    // Toast helper
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${type === 'success' ? '✓' : type === 'error' ? '⚠️' : 'ℹ️'}</span><div>${msg}</div>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    // Admin UI update
+    function updateAdminUI() {
+      const pillRemote = document.getElementById('pill-remote');
+      const pillTransfer = document.getElementById('pill-transfer-mode');
+      const btnOpenDupes = document.getElementById('btn-open-duplicates');
+      const adminTabs = document.querySelectorAll('.tab-btn.admin-only');
+      const adminAdvanced = document.querySelectorAll('.admin-advanced-controls');
+      const btnAdmin = document.getElementById('btn-admin-auth');
+      const icon = document.getElementById('admin-lock-icon');
+      const text = document.getElementById('admin-btn-text');
+
+      if (state.isAdmin) {
+        if (pillRemote) pillRemote.style.display = 'flex';
+        if (pillTransfer) pillTransfer.style.display = 'flex';
+        if (btnOpenDupes) btnOpenDupes.style.display = 'inline-flex';
+        adminTabs.forEach(t => t.style.display = 'flex');
+        adminAdvanced.forEach(a => a.classList.add('visible'));
+        btnAdmin.classList.add('active');
+        icon.innerText = '🔓';
+        text.innerText = 'Admin (Cerrar)';
+      } else {
+        if (pillRemote) pillRemote.style.display = 'none';
+        if (pillTransfer) pillTransfer.style.display = 'none';
+        if (btnOpenDupes) btnOpenDupes.style.display = 'none';
+        adminTabs.forEach(t => t.style.display = 'none');
+        adminAdvanced.forEach(a => a.classList.remove('visible'));
+        btnAdmin.classList.remove('active');
+        icon.innerText = '🔒';
+        text.innerText = 'Admin';
+        if (state.activeTab === 'tab-logs' || state.activeTab === 'tab-settings') {
+          switchTab('tab-pending');
+        }
+      }
+    }
+
+    // Admin Auth Button
+    document.getElementById('btn-admin-auth').addEventListener('click', () => {
+      if (state.isAdmin) {
+        state.isAdmin = false;
+        localStorage.removeItem('analitik_admin');
+        updateAdminUI();
+        showToast('Modo administrador cerrado', 'info');
+      } else {
+        document.getElementById('input-admin-password').value = '';
+        document.getElementById('admin-auth-error').style.display = 'none';
+        document.getElementById('modal-admin-auth').classList.add('active');
+        setTimeout(() => document.getElementById('input-admin-password').focus(), 100);
+      }
+    });
+
+    document.getElementById('btn-admin-modal-close').addEventListener('click', () => {
+      document.getElementById('modal-admin-auth').classList.remove('active');
+    });
+    document.getElementById('btn-admin-cancel').addEventListener('click', () => {
+      document.getElementById('modal-admin-auth').classList.remove('active');
+    });
+
+    function submitAdminPassword() {
+      const pass = document.getElementById('input-admin-password').value;
+      if (pass === ADMIN_PASSWORD) {
+        state.isAdmin = true;
+        localStorage.setItem('analitik_admin', 'true');
+        document.getElementById('modal-admin-auth').classList.remove('active');
+        updateAdminUI();
+        showToast('✓ Modo Administrador Desbloqueado', 'success');
+      } else {
+        document.getElementById('admin-auth-error').style.display = 'block';
+      }
+    }
+
+    document.getElementById('btn-admin-submit').addEventListener('click', submitAdminPassword);
+    document.getElementById('input-admin-password').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitAdminPassword();
+    });
+
+    // Auto Review Button & Modal handlers
+    const modalAutoReview = document.getElementById('modal-auto-review');
+    const inputAutoReviewPass = document.getElementById('input-auto-review-pass');
+    const autoReviewError = document.getElementById('auto-review-error');
+    const autoReviewCount = document.getElementById('auto-review-count');
+
+    document.getElementById('btn-auto-review').addEventListener('click', () => {
+      if (state.pendingScans.length === 0) {
+        showToast('No hay muestras pendientes para procesar en este momento.', 'info');
+        return;
+      }
+      autoReviewCount.innerText = `${state.pendingScans.length} muestra(s)`;
+      inputAutoReviewPass.value = '';
+      autoReviewError.style.display = 'none';
+      modalAutoReview.classList.add('active');
+      setTimeout(() => inputAutoReviewPass.focus(), 100);
+    });
+
+    document.getElementById('btn-auto-review-close').addEventListener('click', () => {
+      modalAutoReview.classList.remove('active');
+    });
+    document.getElementById('btn-auto-review-cancel').addEventListener('click', () => {
+      modalAutoReview.classList.remove('active');
+    });
+
+    async function executeAutoReview() {
+      const pass = inputAutoReviewPass.value.trim();
+      if (!pass) {
+        autoReviewError.innerText = 'Ingrese la contraseña de administrador.';
+        autoReviewError.style.display = 'block';
+        return;
+      }
+
+      if (pass !== ADMIN_PASSWORD) {
+        autoReviewError.innerText = 'Contraseña incorrecta. Intente nuevamente.';
+        autoReviewError.style.display = 'block';
+        return;
+      }
+
+      try {
+        const submitBtn = document.getElementById('btn-auto-review-submit');
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Procesando paso a carga...';
+
+        const res = await fetch('/api/scans/auto-review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: pass,
+            rename_tiff: true,
+            update_metadata: true
+          })
+        });
+
+        const data = await res.json();
+        submitBtn.disabled = false;
+        submitBtn.innerText = '⚡ Autorizar y Pasar Todo';
+
+        if (res.ok && data.success) {
+          modalAutoReview.classList.remove('active');
+          showToast(`✓ Revisión automática completada: ${data.count} muestra(s) procesadas (${data.transfer_mode || 'mover'})`, 'success');
+          state.userEdits = {};
+          fetchData();
+        } else {
+          autoReviewError.innerText = data.detail || data.message || 'Error en revisión automática.';
+          autoReviewError.style.display = 'block';
+        }
+      } catch (err) {
+        autoReviewError.innerText = 'Error de red: ' + err.message;
+        autoReviewError.style.display = 'block';
+      }
+    }
+
+    document.getElementById('btn-auto-review-submit').addEventListener('click', executeAutoReview);
+    inputAutoReviewPass.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') executeAutoReview();
+    });
+
+    // Switch Tabs
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+      document.querySelectorAll('.tab-pane').forEach(pane => {
+        pane.classList.toggle('active', pane.id === tabId);
+      });
+      state.activeTab = tabId;
+      fetchData();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', () => fetchData());
+
+    // Polling interval
+    function startAutoRefresh() {
+      clearInterval(state.autoRefreshInterval);
+      state.autoRefreshInterval = setInterval(() => {
+        if (!document.getElementById('modal-lightbox').classList.contains('active') &&
+            !document.getElementById('modal-duplicates').classList.contains('active') &&
+            !document.getElementById('modal-delete-stuck').classList.contains('active')) {
+          fetchData(true);
+        }
+      }, 4000);
+    }
+
+    // API Data Fetching
+    const IGNORED_NAMES = ['focusframe', 'saveframes'];
+
+    async function fetchData(silent = false) {
+      try {
+        const [resStatus, resPending, resUpload, resArchive] = await Promise.all([
+          fetch('/api/status').then(r => r.json()),
+          fetch('/api/scans/pending').then(r => r.json()),
+          fetch('/api/scans/upload-queue').then(r => r.json()),
+          fetch('/api/scans/archive').then(r => r.json())
+        ]);
+
+        state.systemStatus = resStatus;
+        // Filtro de seguridad para excluir focusFrame y saveFrames siempre
+        state.pendingScans = (resPending.scans || []).filter(s => !IGNORED_NAMES.includes((s.name || '').toLowerCase()));
+        state.uploadQueue = (resUpload.queue || []).filter(s => !IGNORED_NAMES.includes((s.name || '').toLowerCase()));
+        state.archiveScans = (resArchive.archive || []).filter(s => !IGNORED_NAMES.includes((s.name || '').toLowerCase()));
+
+        updateHeaderStatus();
+        renderPendingTab();
+        renderUploadTab();
+        renderArchiveTab();
+        if (state.isAdmin && state.activeTab === 'tab-logs') {
+          fetchLogs();
+        }
+      } catch (err) {
+        if (!silent) showToast('Error conectando con el servidor local: ' + err.message, 'error');
+      }
+    }
+
+    function computeRoutePreview(folderName) {
+      const s = state.systemStatus || {};
+      const remoteRaw = (s.rclone_remote || 'bioscan').trim();
+      const aiFolder = (s.upload_prefix || 'imagenes_escaner').trim().replace(/^[/\\]+|[/\\]+$/g, '');
+      const noAiFolder = (s.no_ai_folder || 'imagenes_analizadas').trim().replace(/^[/\\]+|[/\\]+$/g, '');
+      const noAiPrefixStr = (s.no_ai_prefix || 'CP-').trim();
+
+      const nameUpper = String(folderName || '').trim().toUpperCase();
+      const prefixes = noAiPrefixStr.split(',').map(p => p.trim().toUpperCase()).filter(Boolean);
+      let isNoAi = false;
+      for (const prefix of prefixes) {
+        if (nameUpper.startsWith(prefix)) {
+          isNoAi = true;
+          break;
+        }
+        if ((prefix === 'CP-' || prefix === 'CP') && /^CP[-_\s\d]/.test(nameUpper)) {
+          isNoAi = true;
+          break;
+        }
+      }
+
+      const targetFolder = isNoAi ? noAiFolder : aiFolder;
+      let baseRemote = '';
+      if (targetFolder.includes(':')) {
+        baseRemote = targetFolder;
+      } else if (remoteRaw.includes(':')) {
+        const parts = remoteRaw.split(':');
+        const rName = parts[0].trim();
+        const rSub = parts.slice(1).join(':').trim().replace(/^[/\\]+|[/\\]+$/g, '');
+        baseRemote = rSub ? `${rName}:${rSub}/${targetFolder}` : `${rName}:${targetFolder}`;
+      } else {
+        baseRemote = `${remoteRaw}:${targetFolder}`;
+      }
+
+      return {
+        requiresAi: !isNoAi,
+        routeLabel: isNoAi ? 'Directo (Sin IA)' : 'Con Análisis IA',
+        baseRemote,
+        destRemote: folderName ? `${baseRemote}/${String(folderName).trim()}` : baseRemote
+      };
+    }
+
+    function renderRouteBadgeHtml(folderName) {
+      const r = computeRoutePreview(folderName);
+      if (r.requiresAi) {
+        return `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:600;background:rgba(14,165,233,0.14);color:#38bdf8;border:1px solid rgba(14,165,233,0.35);">🧠 Destino CON IA: <code>${escapeHtml(r.baseRemote)}</code></span>`;
+      } else {
+        return `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:600;background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.38);">⚡ Destino Directo SIN IA (${escapeHtml(state.systemStatus.no_ai_prefix || 'CP-')}): <code>${escapeHtml(r.baseRemote)}</code></span>`;
+      }
+    }
+
+    function updateHeaderStatus() {
+      const s = state.systemStatus;
+      const aiPreview = s.ai_dest_preview || `${s.rclone_remote || 'bioscan'}:${s.upload_prefix || 'imagenes_escaner'}`;
+      const noAiPreview = s.no_ai_dest_preview || `${s.rclone_remote || 'bioscan'}:${s.no_ai_folder || 'imagenes_analizadas'}`;
+      document.getElementById('lbl-remote').innerText = `IA→ ${aiPreview} | ${s.no_ai_prefix || 'CP-'}→ ${noAiPreview}`;
+      const lblPrevAi = document.getElementById('lbl-preview-ai');
+      if (lblPrevAi) lblPrevAi.innerText = aiPreview;
+      const lblPrevNoAi = document.getElementById('lbl-preview-no-ai');
+      if (lblPrevNoAi) lblPrevNoAi.innerText = noAiPreview;
+      document.getElementById('badge-pending-count').innerText = state.pendingScans.length;
+      document.getElementById('badge-upload-count').innerText = state.uploadQueue.length;
+      document.getElementById('badge-archive-count').innerText = state.archiveScans.length;
+
+      // Indicador de modo de transferencia
+      const lblTransfer = document.getElementById('lbl-transfer-mode');
+      if (lblTransfer) {
+        lblTransfer.innerText = (s.transfer_mode === 'copy') ? 'Copiar' : 'Mover';
+      }
+
+      // Actualizar Contador de Carga: Laminillas en Lista vs Cargadas
+      const totalInList = (s.total_in_list !== undefined)
+        ? s.total_in_list
+        : (state.pendingScans.length + state.uploadQueue.length);
+
+      const totalUploaded = (s.total_uploaded !== undefined && s.total_uploaded > 0)
+        ? s.total_uploaded
+        : state.archiveScans.length;
+
+      const capturingCount = state.pendingScans.filter(scan => scan.is_writing).length;
+      const readyToReview = Math.max(0, state.pendingScans.length - capturingCount);
+
+      const elInList = document.getElementById('cnt-in-list');
+      if (elInList) elInList.innerText = totalInList;
+
+      const elInListSub = document.getElementById('cnt-in-list-sub');
+      if (elInListSub) elInListSub.innerText = `${readyToReview} por validar • ${state.uploadQueue.length} en cola`;
+
+      const elUploaded = document.getElementById('cnt-uploaded');
+      if (elUploaded) elUploaded.innerText = totalUploaded;
+
+      const elUploadedSub = document.getElementById('cnt-uploaded-sub');
+      if (elUploadedSub) elUploadedSub.innerText = `${state.archiveScans.length} en histórico (30 días)`;
+
+      // Contador de Imágenes Analizadas por IA en el Servidor (resultados_IA)
+      const elAiAnalyzed = document.getElementById('cnt-ai-analyzed');
+      const elAiAnalyzedSub = document.getElementById('cnt-ai-analyzed-sub');
+      const cardAiAnalyzed = document.getElementById('card-ai-analyzed');
+      if (elAiAnalyzed) {
+        if (s.ai_results_path && s.ai_results_path.trim() !== '') {
+          if (s.ai_results_count !== null && s.ai_results_count !== undefined) {
+            elAiAnalyzed.innerText = s.ai_results_count;
+            elAiAnalyzedSub.innerText = `Resultados en ${s.ai_results_path}`;
+            if (cardAiAnalyzed) cardAiAnalyzed.title = `Total: ${s.ai_results_count} carpetas encontradas en ${s.ai_results_path}`;
+          } else {
+            elAiAnalyzed.innerText = '--';
+            const hasErr = Boolean(s.ai_results_error);
+            elAiAnalyzedSub.innerText = hasErr ? 'Error al consultar ruta (ver Ajustes)' : 'Consultando...';
+            if (cardAiAnalyzed) cardAiAnalyzed.title = s.ai_results_error || 'Consultando resultados en servidor...';
+          }
+        } else {
+          elAiAnalyzed.innerText = '--';
+          elAiAnalyzedSub.innerText = 'Ruta no configurada (Ajustes)';
+          if (cardAiAnalyzed) cardAiAnalyzed.title = 'Configure la ruta de resultados_IA en la pestaña de Ajustes';
+        }
+      }
+
+      const cardCapturing = document.getElementById('card-capturing');
+      const elCapturing = document.getElementById('cnt-capturing');
+      if (cardCapturing && elCapturing) {
+        if (capturingCount > 0) {
+          cardCapturing.style.display = 'flex';
+          elCapturing.innerText = capturingCount;
+        } else {
+          cardCapturing.style.display = 'none';
+        }
+      }
+
+      // Settings inputs prefill (solo se prellena una vez al inicio o al cambiar configuración)
+      if (!window.__settingsLoaded && (s.source_dir || s.rclone_remote)) {
+        const setValIfEmpty = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && (!el.value || el.value === '')) el.value = val;
+        };
+        const elSrc = document.getElementById('cfg-source-dir');
+        if (elSrc) elSrc.value = s.raw_source_dir || s.source_dir || 'D:\\picture';
+        const elUp = document.getElementById('cfg-upload-dir');
+        if (elUp) elUp.value = s.raw_upload_dir || s.upload_dir || 'D:\\upload';
+        const elArch = document.getElementById('cfg-archive-dir');
+        if (elArch) elArch.value = s.raw_archive_dir || s.archive_dir || 'D:\\archive';
+        const elRcl = document.getElementById('cfg-rclone-exe');
+        if (elRcl) elRcl.value = s.rclone_exe || 'C:\\rclone\\rclone.exe';
+        const elRem = document.getElementById('cfg-rclone-remote');
+        if (elRem) elRem.value = s.rclone_remote || 'bioscan';
+        const elPfx = document.getElementById('cfg-upload-prefix');
+        if (elPfx) elPfx.value = s.upload_prefix || 'imagenes_escaner';
+        const elNoAiFolder = document.getElementById('cfg-no-ai-folder');
+        if (elNoAiFolder) elNoAiFolder.value = s.no_ai_folder || 'imagenes_analizadas';
+        const elNoAiPrefix = document.getElementById('cfg-no-ai-prefix');
+        if (elNoAiPrefix) elNoAiPrefix.value = s.no_ai_prefix || 'CP-';
+        const elDays = document.getElementById('cfg-cleanup-days');
+        if (elDays) elDays.value = s.cleanup_days || 30;
+        const cfgTransfer = document.getElementById('cfg-transfer-mode');
+        if (cfgTransfer) cfgTransfer.value = s.transfer_mode || 'move';
+        const cfgAiPath = document.getElementById('cfg-ai-results-path');
+        if (cfgAiPath) cfgAiPath.value = s.ai_results_path || '';
+        window.__settingsLoaded = true;
+      }
+    }
+
+    // Constants for image fallbacks (SVG URI encoded, absolutely zero unescaped quote issues)
+    const SVG_FALLBACK_LABEL = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Ctext x='20' y='55' fill='%23666'%3ESin Label%3C/text%3E%3C/svg%3E";
+    const SVG_FALLBACK_MICRO = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Ctext x='20' y='55' fill='%23666'%3ESin Micro%3C/text%3E%3C/svg%3E";
+
+    // Escape utilities
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    function escapeHtmlAttr(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Global image error handler
+    document.addEventListener('error', (e) => {
+      if (e.target && e.target.tagName === 'IMG' && e.target.classList.contains('scan-thumb-img')) {
+        e.target.src = e.target.dataset.fallback === 'label' ? SVG_FALLBACK_LABEL : SVG_FALLBACK_MICRO;
+      }
+    }, true);
+
+    // Render Tab 1: Pending Scans (With Anti-Hijack Lock Protection)
+    function renderPendingTab() {
+      const container = document.getElementById('pending-container');
+      if (state.pendingScans.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+            </div>
+            <h3 class="empty-title">No hay escaneos pendientes en ${escapeHtml(state.systemStatus.source_dir || 'D:\\picture')}</h3>
+            <p class="empty-desc">Cuando el escáner finalice una laminilla, aparecerá automáticamente aquí para validar su etiqueta física y confirmar.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Check if current rendered list matches pending scans
+      const currentCards = Array.from(container.querySelectorAll('.scan-card'));
+      const currentNames = currentCards.map(c => c.dataset.scanName);
+      const newNames = state.pendingScans.map(s => s.name);
+
+      const isSameList = currentNames.length === newNames.length &&
+        currentNames.every((val, idx) => {
+          const s = state.pendingScans[idx];
+          const card = currentCards[idx];
+          const prevWriting = card.dataset.isWriting === 'true';
+          const prevCanDelete = card.dataset.canDelete === 'true';
+          const prevStuck = card.dataset.isStuck === 'true';
+          return val === s.name && prevWriting === Boolean(s.is_writing) && prevCanDelete === Boolean(s.can_delete) && prevStuck === Boolean(s.is_stuck);
+        });
+
+      if (isSameList) {
+        // Actualizar badges y temporizadores si cambian segundos
+        state.pendingScans.forEach(scan => {
+          const card = document.querySelector(`.scan-card[data-scan-name="${CSS.escape(scan.name)}"]`);
+          if (card) {
+            const badge = card.querySelector('.scan-status-badge');
+            if (badge) {
+              if (scan.is_stuck) {
+                badge.className = 'scan-status-badge verdict-stuck';
+                badge.innerHTML = `<span>⚠️</span> Sin imagen tras >5 min (Atascado)`;
+              } else if (scan.is_writing) {
+                badge.className = 'scan-status-badge verdict-writing';
+                badge.innerHTML = `<span class="spinner-small"></span> <span>Escáner Capturando: ${escapeHtml(scan.lock_reason || 'Escribiendo')}</span>`;
+              } else {
+                badge.className = 'scan-status-badge';
+                badge.innerHTML = `<span>✓</span> Listo para validar`;
+              }
+            }
+            const timerBadge = card.querySelector('.stuck-timer-badge');
+            if (timerBadge && scan.seconds_until_delete > 0) {
+              const minLeft = Math.max(1, Math.ceil(scan.seconds_until_delete / 60));
+              timerBadge.innerText = `⏳ Sin imagen (${minLeft} min para permitir borrar)`;
+            }
+          }
+        });
+        return;
+      }
+
+      // Save user edits before rebuilding
+      currentCards.forEach(c => {
+        const sName = c.dataset.scanName;
+        const inp = c.querySelector('.input-rename');
+        if (sName && inp) {
+          state.userEdits[sName] = inp.value;
+        }
+      });
+
+      container.innerHTML = state.pendingScans.map((scan, idx) => {
+        const slideInfo = scan.slide_info || {};
+        const mag = slideInfo.AppMag ? `${slideInfo.AppMag}x` : '20x';
+        const scanDate = slideInfo.Date ? `${slideInfo.Date} ${slideInfo.Time || ''}` : scan.mtime_formatted;
+        const initialValue = state.userEdits[scan.name] !== undefined ? state.userEdits[scan.name] : scan.name;
+
+        let verdictBadge = `<div class="scan-status-badge"><span>✓</span> Listo para validar</div>`;
+        if (scan.is_stuck) {
+          verdictBadge = `<div class="scan-status-badge verdict-stuck"><span>⚠️</span> Sin imagen tras >5 min (Atascado)</div>`;
+        } else if (scan.is_writing) {
+          verdictBadge = `<div class="scan-status-badge verdict-writing"><span class="spinner-small"></span> <span>Escáner Capturando: ${escapeHtml(scan.lock_reason || 'Escribiendo archivos')}</span></div>`;
+        }
+
+        const transferVerb = (state.systemStatus.transfer_mode === 'copy') ? 'Copiar' : 'Mover';
+
+        return `
+          <div class="scan-card" id="card-${idx}" data-scan-name="${escapeHtmlAttr(scan.name)}" data-is-writing="${Boolean(scan.is_writing)}" data-can-delete="${Boolean(scan.can_delete)}" data-is-stuck="${Boolean(scan.is_stuck)}">
+            <!-- Left: Images -->
+            <div class="scan-images-section">
+              <div class="images-grid">
+                <!-- Label -->
+                <div class="image-box">
+                  <div class="image-box-header">
+                    <span>🏷️ ETIQUETA FÍSICA</span>
+                    <span style="font-size: 0.65rem; color: #38bdf8;">Zoom</span>
+                  </div>
+                  <div class="image-container image-container-label" data-scan-name="${escapeHtmlAttr(scan.name)}" title="Clic para ampliar etiqueta">
+                    <img src="/api/image/${encodeURIComponent(scan.name)}/label" alt="Etiqueta" class="scan-thumb-img" data-fallback="label">
+                    <div class="zoom-hint-overlay">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                      Inspeccionar
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Micro (Macro Preview) -->
+                <div class="image-box">
+                  <div class="image-box-header">
+                    <span>🔬 VISTA MICRO</span>
+                    <span style="font-size: 0.65rem; color: #38bdf8;">Zoom</span>
+                  </div>
+                  <div class="image-container image-container-micro" data-scan-name="${escapeHtmlAttr(scan.name)}" title="Clic para ampliar vista micro">
+                    <img src="/api/image/${encodeURIComponent(scan.name)}/micro" alt="Micro" class="scan-thumb-img" data-fallback="micro">
+                    <div class="zoom-hint-overlay">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                      Inspeccionar
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Details & Renaming Form -->
+            <div class="scan-details-section">
+              <div class="scan-header-info">
+                ${verdictBadge}
+                <h2 class="scan-title">${escapeHtml(scan.name)}</h2>
+                <div class="metadata-tags">
+                  <span class="meta-tag">TIFF: ${scan.tiff_size_formatted || '0 MB'}</span>
+                  <span class="meta-tag">Fecha: ${scanDate}</span>
+                  <span class="meta-tag">${mag}</span>
+                  ${scan.is_writing ? `<span class="meta-tag" style="color:#fbbf24; background:rgba(245,158,11,0.15); border-color:rgba(245,158,11,0.4);">🔒 Captura en proceso</span>` : ''}
+                </div>
+              </div>
+
+              <!-- Rename Box -->
+              <div class="rename-form-box">
+                <div class="form-group">
+                  <label for="rename-input-${idx}">Nombre Validado / Corregido:</label>
+                  <input type="text" class="input-rename" id="rename-input-${idx}" data-scan-name="${escapeHtmlAttr(scan.name)}" value="${escapeHtmlAttr(initialValue)}" placeholder="Nombre_Apellido_Muestra" ${scan.is_writing ? 'readonly title="El escáner aún está escribiendo archivos"' : ''}>
+                </div>
+                <div class="format-hint-text">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                  <span>Los espacios se reemplazan automáticamente por guión bajo (_)</span>
+                </div>
+                <div id="route-badge-${idx}" style="margin-top: 2px;">
+                  ${renderRouteBadgeHtml(initialValue)}
+                </div>
+
+                <!-- Admin-only advanced controls -->
+                <div class="admin-advanced-controls ${state.isAdmin ? 'visible' : ''}">
+                  <div class="quick-tools">
+                    <button type="button" class="btn-chip btn-format-titlecase" data-card-idx="${idx}" ${scan.is_writing ? 'disabled' : ''}>Mayúsculas Iniciales</button>
+                    <button type="button" class="btn-chip btn-format-reset" data-card-idx="${idx}" data-scan-name="${escapeHtmlAttr(scan.name)}" ${scan.is_writing ? 'disabled' : ''}>Restaurar Original</button>
+                  </div>
+                  <label class="checkbox-item">
+                    <input type="checkbox" id="chk-tiff-${idx}" checked>
+                    <span>Renombrar archivo TIFF interno</span>
+                  </label>
+                  <label class="checkbox-item">
+                    <input type="checkbox" id="chk-meta-${idx}" checked>
+                    <span>Actualizar metadatos en <code>slideInfo.txt</code></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="card-actions">
+                ${scan.is_writing ? (
+                  scan.can_delete ? `
+                    <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+                      <button type="button" class="btn-disabled" disabled style="opacity: 0.7;">
+                        <span class="spinner-small"></span> Sin imagen (${escapeHtml(scan.lock_reason || 'Atascado')})
+                      </button>
+                      <button type="button" class="btn-danger btn-delete-stuck" data-scan-name="${escapeHtmlAttr(scan.name)}" title="Eliminar registro y carpeta que no generó imagen tras 5 minutos">
+                        🗑️ Borrar Registro Atascado (>5 min)
+                      </button>
+                    </div>
+                  ` : `
+                    <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+                      <button type="button" class="btn-disabled" disabled title="El escáner está guardando esta muestra. Espere a que finalice la captura.">
+                        <span class="spinner-small"></span> Escaneando... (${escapeHtml(scan.lock_reason || 'En captura')})
+                      </button>
+                      <span class="stuck-timer-badge" title="Si el escáner falla y no genera imagen, se habilitará la opción para borrar este registro tras 5 minutos">
+                        ⏳ Sin imagen (${Math.max(1, Math.ceil((scan.seconds_until_delete || 300) / 60))} min para permitir borrar)
+                      </span>
+                    </div>
+                  `
+                ) : `
+                  <button type="button" class="btn-success btn-confirm-upload" data-scan-name="${escapeHtmlAttr(scan.name)}" data-card-idx="${idx}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    Confirmar y ${transferVerb} a Cola (D:\\upload)
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Wire up all card event listeners safely
+      attachCardEventListeners();
+    }
+
+    function attachCardEventListeners() {
+      // 1. Text input real-time space to underscore conversion
+      state.pendingScans.forEach((scan, idx) => {
+        const input = document.getElementById(`rename-input-${idx}`);
+        if (input) {
+          input.addEventListener('input', () => {
+            const cursorPos = input.selectionStart;
+            const originalVal = input.value;
+            const converted = originalVal.replace(/\s+/g, '_');
+            if (converted !== originalVal) {
+              input.value = converted;
+              input.setSelectionRange(cursorPos, cursorPos);
+            }
+            state.userEdits[scan.name] = converted;
+            const routeEl = document.getElementById(`route-badge-${idx}`);
+            if (routeEl) {
+              routeEl.innerHTML = renderRouteBadgeHtml(converted);
+            }
+          });
+        }
+      });
+
+      // 2. Micro Thumbnail: Single click opens Lightbox
+      document.querySelectorAll('.image-container-micro').forEach(el => {
+        el.addEventListener('click', () => {
+          const sName = el.dataset.scanName;
+          openLightbox(sName, 'micro', `Vista Micro/Macro: ${sName}`);
+        });
+      });
+
+      // 3. Label Thumbnail: Single click opens Lightbox
+      document.querySelectorAll('.image-container-label').forEach(el => {
+        el.addEventListener('click', () => {
+          const sName = el.dataset.scanName;
+          openLightbox(sName, 'label', `Etiqueta de la Laminilla: ${sName}`);
+        });
+      });
+
+      // 4. Confirm and Upload Button
+      document.querySelectorAll('.btn-confirm-upload').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sName = btn.dataset.scanName;
+          const idx = parseInt(btn.dataset.cardIdx);
+          confirmAndUpload(sName, idx);
+        });
+      });
+
+      // 5. Quick formatting
+      document.querySelectorAll('.btn-format-titlecase').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.cardIdx);
+          quickFormat(idx, 'titlecase');
+        });
+      });
+      document.querySelectorAll('.btn-format-reset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.cardIdx);
+          const orig = btn.dataset.scanName;
+          quickFormat(idx, 'reset', orig);
+        });
+      });
+
+      // 6. Delete Stuck Scan Button (>5 min timeout)
+      document.querySelectorAll('.btn-delete-stuck').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sName = btn.dataset.scanName;
+          pendingDeleteStuckFolder = sName;
+          const lblName = document.getElementById('delete-stuck-name');
+          if (lblName) lblName.innerText = sName;
+          const modalDel = document.getElementById('modal-delete-stuck');
+          if (modalDel) modalDel.classList.add('active');
+        });
+      });
+    }
+
+    function updateCardVerdictBadge(scanName, verdict) {
+      const card = document.querySelector(`.scan-card[data-scan-name="${CSS.escape(scanName)}"]`);
+      if (!card) return;
+      const badge = card.querySelector('.scan-status-badge');
+      if (badge) {
+        if (verdict === 'optima') {
+          badge.className = 'scan-status-badge verdict-optima';
+          badge.innerHTML = '<span>✓</span> WSI Verificada Óptima';
+        } else if (verdict === 'reescaneo') {
+          badge.className = 'scan-status-badge verdict-reescaneo';
+          badge.innerHTML = '<span>⚠️</span> Requiere Reescaneo';
+        }
+      }
+    }
+
+    // Quick Format
+    function quickFormat(idx, mode, original = '') {
+      const input = document.getElementById(`rename-input-${idx}`);
+      if (!input) return;
+      let val = input.value;
+      const scanName = input.dataset.scanName;
+
+      if (mode === 'titlecase') {
+        val = val.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('_');
+      } else if (mode === 'reset') {
+        val = original;
+      }
+
+      input.value = val;
+      if (scanName) state.userEdits[scanName] = val;
+      const routeEl = document.getElementById(`route-badge-${idx}`);
+      if (routeEl) {
+        routeEl.innerHTML = renderRouteBadgeHtml(val);
+      }
+    }
+
+    // Confirm and Move to Upload Queue
+    async function confirmAndUpload(currentName, idx) {
+      const input = document.getElementById(`rename-input-${idx}`);
+      const chkTiff = document.getElementById(`chk-tiff-${idx}`);
+      const chkMeta = document.getElementById(`chk-meta-${idx}`);
+
+      let newName = (input ? input.value : currentName).trim().replace(/\s+/g, '_');
+      if (!newName) {
+        showToast('El nombre no puede estar vacío', 'error');
+        return;
+      }
+
+      if (/[\\/:*?"<>|]/.test(newName)) {
+        showToast('El nombre contiene caracteres inválidos para Windows (\\ / : * ? " < > |)', 'error');
+        return;
+      }
+
+      const renameTiff = chkTiff ? chkTiff.checked : true;
+      const updateMeta = chkMeta ? chkMeta.checked : true;
+
+      try {
+        const res = await fetch('/api/scans/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            current_name: currentName,
+            new_name: newName,
+            rename_tiff: renameTiff,
+            update_metadata: updateMeta
+          })
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(`✓ Muestra ${newName} confirmada y enviada a D:\\upload`, 'success');
+          delete state.userEdits[currentName];
+          fetchData();
+        } else {
+          showToast(`Error al confirmar: ${data.detail || data.message || 'Error desconocido'}`, 'error');
+        }
+      } catch (err) {
+        showToast('Error de red al confirmar: ' + err.message, 'error');
+      }
+    }
+
+    // Render Tab 2: Upload Queue
+    function renderUploadTab() {
+      const tbody = document.getElementById('upload-table-body');
+      if (state.uploadQueue.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align:center; padding: 2.5rem; color: var(--text-dim);">
+              No hay carpetas en la cola de subida (D:\\upload).
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.uploadQueue.map(item => {
+        let statusBadge = `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:0.75rem;background:rgba(6,182,212,0.15);color:#38bdf8;border:1px solid rgba(6,182,212,0.3);">En Cola</span>`;
+        if (item.status === 'uploading') {
+          statusBadge = `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:0.75rem;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">Subiendo...</span>`;
+        }
+
+        const rInfo = computeRoutePreview(item.name);
+        const destPath = item.base_remote_path || rInfo.baseRemote;
+        const isAi = item.requires_ai !== undefined ? item.requires_ai : rInfo.requiresAi;
+        const routeBadge = isAi
+          ? `<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;font-size:0.72rem;background:rgba(14,165,233,0.14);color:#38bdf8;border:1px solid rgba(14,165,233,0.35);">🧠 IA → <code>${escapeHtml(destPath)}</code></span>`
+          : `<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;font-size:0.72rem;background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.35);">⚡ Sin IA → <code>${escapeHtml(destPath)}</code></span>`;
+
+        return `
+          <tr>
+            <td><strong style="color:white; font-family:'JetBrains Mono',monospace;">${escapeHtml(item.name)}</strong></td>
+            <td><code>${escapeHtml(item.tiff_name || '-')}</code></td>
+            <td>${routeBadge}</td>
+            <td>${item.size_formatted || '0 MB'}</td>
+            <td>${statusBadge}</td>
+            <td>
+              <button class="btn-secondary" style="padding:0.25rem 0.5rem; font-size:0.75rem;" onclick="triggerUploadItem('${escapeHtmlAttr(item.name)}')">Subir Ahora</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Render Tab 3: Archive (30-day retention)
+    function renderArchiveTab() {
+      const tbody = document.getElementById('archive-table-body');
+      if (state.archiveScans.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:center; padding: 2.5rem; color: var(--text-dim);">
+              No hay carpetas en el archivo histórico (D:\\archive).
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.archiveScans.map(item => {
+        const daysLeft = item.days_remaining !== undefined ? item.days_remaining : 30;
+        const pct = Math.max(0, Math.min(100, (daysLeft / 30) * 100));
+        let fillClass = '';
+        if (daysLeft < 5) fillClass = 'danger';
+        else if (daysLeft < 15) fillClass = 'warning';
+
+        return `
+          <tr>
+            <td><strong style="color:white; font-family:'JetBrains Mono',monospace;">${item.name}</strong></td>
+            <td>${item.mtime_formatted || '-'}</td>
+            <td>${item.size_formatted || '0 MB'}</td>
+            <td>
+              <div class="retention-bar-wrap">
+                <span style="font-size:0.75rem; font-weight:600;">${daysLeft} días restantes</span>
+                <div class="retention-bar-track">
+                  <div class="retention-bar-fill ${fillClass}" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:0.75rem;background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3);">
+                Archivado (Subido OK)
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Force upload trigger
+    document.getElementById('btn-force-upload').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/upload/trigger', { method: 'POST' });
+        const d = await res.json();
+        showToast(d.message || 'Subida iniciada', 'info');
+        fetchData();
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+      }
+    });
+
+    async function triggerUploadItem(name) {
+      try {
+        const res = await fetch('/api/upload/trigger', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item_name: name })
+        });
+        const d = await res.json();
+        showToast(`Subida iniciada para ${name}`, 'info');
+        fetchData();
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+      }
+    }
+
+    // Run cleanup trigger
+    document.getElementById('btn-run-cleanup').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/archive/cleanup', { method: 'POST' });
+        const d = await res.json();
+        showToast(d.message || 'Limpieza ejecutada', 'info');
+        fetchData();
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+      }
+    });
+
+    // Save Settings (Admin)
+    document.getElementById('btn-save-settings').addEventListener('click', async () => {
+      const payload = {
+        source_dir: document.getElementById('cfg-source-dir').value.trim(),
+        upload_dir: document.getElementById('cfg-upload-dir').value.trim(),
+        archive_dir: document.getElementById('cfg-archive-dir').value.trim(),
+        rclone_exe: document.getElementById('cfg-rclone-exe').value.trim(),
+        rclone_remote: document.getElementById('cfg-rclone-remote').value.trim() || 'bioscan',
+        upload_prefix: document.getElementById('cfg-upload-prefix').value.trim() || 'imagenes_escaner',
+        no_ai_folder: document.getElementById('cfg-no-ai-folder') ? (document.getElementById('cfg-no-ai-folder').value.trim() || 'imagenes_analizadas') : 'imagenes_analizadas',
+        no_ai_prefix: document.getElementById('cfg-no-ai-prefix') ? (document.getElementById('cfg-no-ai-prefix').value.trim() || 'CP-') : 'CP-',
+        cleanup_days: parseInt(document.getElementById('cfg-cleanup-days').value) || 30,
+        transfer_mode: document.getElementById('cfg-transfer-mode') ? document.getElementById('cfg-transfer-mode').value : 'move',
+        ai_results_path: document.getElementById('cfg-ai-results-path') ? document.getElementById('cfg-ai-results-path').value.trim() : ''
+      };
+
+      try {
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (d.success) {
+          showToast('✓ Configuración guardada exitosamente', 'success');
+          window.__settingsLoaded = false;
+          fetchData();
+        } else {
+          showToast('Error guardando: ' + (d.message || ''), 'error');
+        }
+      } catch (err) {
+        showToast('Error de red: ' + err.message, 'error');
+      }
+    });
+
+    // Delete Stuck Scan Modal handlers
+    let pendingDeleteStuckFolder = null;
+    const modalDeleteStuck = document.getElementById('modal-delete-stuck');
+    const btnDeleteStuckClose = document.getElementById('btn-delete-stuck-close');
+    const btnDeleteStuckCancel = document.getElementById('btn-delete-stuck-cancel');
+    const btnDeleteStuckConfirm = document.getElementById('btn-delete-stuck-confirm');
+
+    if (btnDeleteStuckClose) {
+      btnDeleteStuckClose.addEventListener('click', () => modalDeleteStuck.classList.remove('active'));
+    }
+    if (btnDeleteStuckCancel) {
+      btnDeleteStuckCancel.addEventListener('click', () => modalDeleteStuck.classList.remove('active'));
+    }
+    if (btnDeleteStuckConfirm) {
+      btnDeleteStuckConfirm.addEventListener('click', async () => {
+        if (!pendingDeleteStuckFolder) return;
+        btnDeleteStuckConfirm.disabled = true;
+        btnDeleteStuckConfirm.innerText = 'Eliminando...';
+        try {
+          const res = await fetch('/api/scans/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder_name: pendingDeleteStuckFolder })
+          });
+          const data = await res.json();
+          btnDeleteStuckConfirm.disabled = false;
+          btnDeleteStuckConfirm.innerText = '🗑️ Sí, Eliminar Carpeta';
+
+          if (res.ok && data.success) {
+            modalDeleteStuck.classList.remove('active');
+            showToast(`✓ Registro y carpeta '${pendingDeleteStuckFolder}' eliminados correctamente`, 'success');
+            delete state.userEdits[pendingDeleteStuckFolder];
+            pendingDeleteStuckFolder = null;
+            fetchData();
+          } else {
+            showToast(`Error: ${data.detail || data.message || 'No se pudo eliminar'}`, 'error');
+          }
+        } catch (err) {
+          btnDeleteStuckConfirm.disabled = false;
+          btnDeleteStuckConfirm.innerText = '🗑️ Sí, Eliminar Carpeta';
+          showToast('Error de red al eliminar: ' + err.message, 'error');
+        }
+      });
+    }
+
+    // Duplicates Purge Modal controller
+    let currentDuplicatesData = [];
+    const modalDuplicates = document.getElementById('modal-duplicates');
+    const btnOpenDuplicates = document.getElementById('btn-open-duplicates');
+    const btnDuplicatesClose = document.getElementById('btn-duplicates-close');
+    const btnDuplicatesCancel = document.getElementById('btn-duplicates-cancel');
+    const btnRunDuplicatesScan = document.getElementById('btn-run-duplicates-scan');
+    const duplicatesTbody = document.getElementById('duplicates-table-body');
+    const chkDupSelectAll = document.getElementById('chk-dup-select-all');
+    const dupSelectionInfo = document.getElementById('dup-selection-info');
+    const btnDuplicatesDelete = document.getElementById('btn-duplicates-delete');
+    const dupSummaryStatus = document.getElementById('dup-summary-status');
+
+    if (btnOpenDuplicates) {
+      btnOpenDuplicates.addEventListener('click', () => {
+        const s = state.systemStatus;
+        const localDirEl = document.getElementById('dup-local-dir');
+        const remotePathEl = document.getElementById('dup-remote-path');
+        if (localDirEl) localDirEl.innerText = s.source_dir || 'D:\\picture';
+        if (remotePathEl) remotePathEl.innerText = `${s.ai_dest_preview || 'bioscan:imagenes_escaner'} y ${s.no_ai_dest_preview || 'bioscan:imagenes_analizadas'}`;
+        modalDuplicates.classList.add('active');
+        runDuplicatesScan();
+      });
+    }
+
+    if (btnDuplicatesClose) {
+      btnDuplicatesClose.addEventListener('click', () => modalDuplicates.classList.remove('active'));
+    }
+    if (btnDuplicatesCancel) {
+      btnDuplicatesCancel.addEventListener('click', () => modalDuplicates.classList.remove('active'));
+    }
+
+    async function runDuplicatesScan() {
+      btnRunDuplicatesScan.disabled = true;
+      btnRunDuplicatesScan.innerHTML = `<span class="spinner-small"></span> Escaneando servidor...`;
+      dupSummaryStatus.innerText = 'Consultando carpetas en el servidor remoto...';
+      duplicatesTbody.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+            <div style="display:flex; justify-content:center; align-items:center; gap:0.75rem;">
+              <span class="spinner-small"></span>
+              <span>Listando y comparando carpetas con el servidor...</span>
+            </div>
+          </td>
+        </tr>
+      `;
+
+      try {
+        const res = await fetch('/api/scans/duplicates');
+        const data = await res.json();
+        btnRunDuplicatesScan.disabled = false;
+        btnRunDuplicatesScan.innerHTML = `
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path></svg>
+          Escanear Duplicados Ahora
+        `;
+
+        if (!res.ok || !data.success) {
+          dupSummaryStatus.innerText = 'Error en escaneo';
+          duplicatesTbody.innerHTML = `
+            <tr>
+              <td colspan="5" style="text-align: center; padding: 2.5rem; color: #f87171;">
+                ⚠️ Error al consultar el servidor: ${escapeHtml(data.detail || data.message || 'Error desconocido')}
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        currentDuplicatesData = data.duplicates || [];
+        dupSummaryStatus.innerText = `${data.duplicates_count} coincidencia(s) en servidor (${data.total_size_formatted}) de ${data.server_folders_count} carpetas remotas.`;
+
+        if (currentDuplicatesData.length === 0) {
+          duplicatesTbody.innerHTML = `
+            <tr>
+              <td colspan="5" style="text-align: center; padding: 2.5rem; color: var(--text-dim);">
+                ✓ No se encontraron duplicados locales que ya existan en el servidor. Todas las muestras locales son únicas o aún no se han subido.
+              </td>
+            </tr>
+          `;
+          if (chkDupSelectAll) chkDupSelectAll.checked = false;
+          updateDuplicatesSelection();
+          return;
+        }
+
+        duplicatesTbody.innerHTML = currentDuplicatesData.map(dup => `
+          <tr>
+            <td style="text-align: center;">
+              <input type="checkbox" class="chk-dup-item" data-name="${escapeHtmlAttr(dup.name)}" data-size="${dup.size_bytes}" checked>
+            </td>
+            <td><strong style="color:white; font-family:'JetBrains Mono',monospace;">${escapeHtml(dup.name)}</strong></td>
+            <td><span style="color:#38bdf8; font-family:'JetBrains Mono',monospace;">${escapeHtml(dup.matched_server_name)}</span></td>
+            <td>${escapeHtml(dup.size_formatted)}</td>
+            <td>${escapeHtml(dup.mtime_formatted)}</td>
+          </tr>
+        `).join('');
+
+        if (chkDupSelectAll) chkDupSelectAll.checked = true;
+        wireDuplicatesCheckboxes();
+        updateDuplicatesSelection();
+
+      } catch (err) {
+        btnRunDuplicatesScan.disabled = false;
+        btnRunDuplicatesScan.innerHTML = `Escanear Duplicados Ahora`;
+        dupSummaryStatus.innerText = 'Error de conexión';
+        duplicatesTbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; padding: 2.5rem; color: #f87171;">
+              ⚠️ Error de conexión: ${escapeHtml(err.message)}
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    if (btnRunDuplicatesScan) {
+      btnRunDuplicatesScan.addEventListener('click', runDuplicatesScan);
+    }
+
+    function wireDuplicatesCheckboxes() {
+      document.querySelectorAll('.chk-dup-item').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const all = document.querySelectorAll('.chk-dup-item');
+          const checked = document.querySelectorAll('.chk-dup-item:checked');
+          if (chkDupSelectAll) chkDupSelectAll.checked = (all.length > 0 && all.length === checked.length);
+          updateDuplicatesSelection();
+        });
+      });
+    }
+
+    if (chkDupSelectAll) {
+      chkDupSelectAll.addEventListener('change', () => {
+        const isChecked = chkDupSelectAll.checked;
+        document.querySelectorAll('.chk-dup-item').forEach(cb => cb.checked = isChecked);
+        updateDuplicatesSelection();
+      });
+    }
+
+    function formatBytesJS(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function updateDuplicatesSelection() {
+      const checkedBoxes = Array.from(document.querySelectorAll('.chk-dup-item:checked'));
+      const count = checkedBoxes.length;
+      let totalBytes = 0;
+      checkedBoxes.forEach(cb => {
+        totalBytes += parseInt(cb.dataset.size || '0') || 0;
+      });
+
+      if (dupSelectionInfo) {
+        dupSelectionInfo.innerText = `${count} seleccionada(s) (${formatBytesJS(totalBytes)} a liberar)`;
+      }
+
+      if (btnDuplicatesDelete) {
+        btnDuplicatesDelete.disabled = (count === 0);
+      }
+    }
+
+    if (btnDuplicatesDelete) {
+      btnDuplicatesDelete.addEventListener('click', async () => {
+        const checkedBoxes = Array.from(document.querySelectorAll('.chk-dup-item:checked'));
+        const names = checkedBoxes.map(cb => cb.dataset.name);
+        if (names.length === 0) return;
+
+        if (!confirm(`¿Eliminar definitivamente ${names.length} carpeta(s) de la ruta local (${state.systemStatus.source_dir || 'D:\\picture'})?\n\nEstas muestras ya fueron verificadas y existen en el servidor remoto.`)) {
+          return;
+        }
+
+        btnDuplicatesDelete.disabled = true;
+        btnDuplicatesDelete.innerText = 'Eliminando...';
+
+        try {
+          const res = await fetch('/api/scans/duplicates/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ names })
+          });
+          const data = await res.json();
+          btnDuplicatesDelete.disabled = false;
+          btnDuplicatesDelete.innerText = '🗑️ Borrar Seleccionadas de Local';
+
+          if (res.ok && data.success) {
+            showToast(`✓ Se eliminaron ${data.deleted_count} carpeta(s) duplicadas de la PC local`, 'success');
+            names.forEach(n => delete state.userEdits[n]);
+            runDuplicatesScan();
+            fetchData();
+          } else {
+            showToast(`Error: ${data.detail || data.message || 'Error al eliminar'}`, 'error');
+          }
+        } catch (err) {
+          btnDuplicatesDelete.disabled = false;
+          btnDuplicatesDelete.innerText = '🗑️ Borrar Seleccionadas de Local';
+          showToast('Error de red: ' + err.message, 'error');
+        }
+      });
+    }
+
+    // Live logs fetcher (Admin)
+    async function fetchLogs() {
+      try {
+        const res = await fetch('/api/logs');
+        const data = await res.json();
+        if (data.logs && data.logs.length > 0) {
+          const body = document.getElementById('terminal-body');
+          body.innerHTML = data.logs.map(log => {
+            let cls = 'info';
+            if (log.includes('ERROR') || log.includes('error')) cls = 'error';
+            else if (log.includes('EXITO') || log.includes('exitosa') || log.includes('Subida exitosa')) cls = 'success';
+            else if (log.includes('WARN') || log.includes('advertencia')) cls = 'warn';
+            return `<div class="log-line ${cls}">${escapeHtml(log)}</div>`;
+          }).join('');
+          body.scrollTop = body.scrollHeight;
+        }
+      } catch (e) { }
+    }
+
+    document.getElementById('btn-clear-logs').addEventListener('click', () => {
+      document.getElementById('terminal-body').innerHTML = '<div class="log-line info">[Consola limpiada por usuario]</div>';
+    });
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // LIGHTBOX / ZOOM LOGIC (LABEL)
+    const modal = document.getElementById('modal-lightbox');
+    const modalImg = document.getElementById('modal-img');
+    const modalTitle = document.getElementById('modal-title');
+    const zoomLevelText = document.getElementById('zoom-level-text');
+
+    function openLightbox(scanName, imgType, title) {
+      modalImg.src = `/api/image/${encodeURIComponent(scanName)}/${imgType}`;
+      modalTitle.innerText = title;
+      zoomLevel = 1.0;
+      highContrast = false;
+      applyZoom();
+      modal.classList.add('active');
+    }
+
+    function closeLightbox() {
+      modal.classList.remove('active');
+    }
+
+    document.getElementById('btn-modal-close').addEventListener('click', closeLightbox);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeLightbox();
+    });
+
+    function applyZoom() {
+      modalImg.style.transform = `scale(${zoomLevel})`;
+      modalImg.style.filter = highContrast ? 'contrast(1.6) brightness(1.15) grayscale(20%)' : 'none';
+      zoomLevelText.innerText = `Zoom: ${Math.round(zoomLevel * 100)}%`;
+    }
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      zoomLevel = Math.min(4.0, zoomLevel + 0.25);
+      applyZoom();
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      zoomLevel = Math.max(0.5, zoomLevel - 0.25);
+      applyZoom();
+    });
+    document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+      zoomLevel = 1.0;
+      applyZoom();
+    });
+    document.getElementById('btn-toggle-contrast').addEventListener('click', () => {
+      highContrast = !highContrast;
+      applyZoom();
+    });
+
+    document.getElementById('modal-viewport').addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (e.deltaY < 0) {
+        zoomLevel = Math.min(4.0, zoomLevel + 0.15);
+      } else {
+        zoomLevel = Math.max(0.5, zoomLevel - 0.15);
+      }
+      applyZoom();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        document.getElementById('modal-admin-auth').classList.remove('active');
+        document.getElementById('modal-auto-review').classList.remove('active');
+        document.getElementById('modal-delete-stuck').classList.remove('active');
+        document.getElementById('modal-duplicates').classList.remove('active');
+      }
+    });
+
+    // Initial startup
+    updateAdminUI();
+    fetchData();
+    startAutoRefresh();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Servidor IA & Sincronizador S3 - Analitik</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-surface: #111827;
+      --bg-surface-elevated: #1f2937;
+      --bg-card: rgba(17, 24, 39, 0.85);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(99, 102, 241, 0.3);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-glow: rgba(99, 102, 241, 0.25);
+      --success: #10b981;
+      --success-glow: rgba(16, 185, 129, 0.2);
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --cyan: #06b6d4;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Top Navigation Header */
+    header {
+      background: rgba(11, 15, 25, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, var(--primary), var(--cyan));
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 16px var(--primary-glow);
+    }
+
+    .brand-logo svg {
+      width: 22px;
+      height: 22px;
+      fill: white;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #ffffff, #c7d2fe);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+    }
+
+    .status-dot.active {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success-glow);
+    }
+
+    .status-dot.busy {
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.4);
+      animation: pulse 1.5s infinite;
+    }
+
+    .status-dot.error {
+      background: var(--error);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.9); }
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      padding: 1.5rem;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Stats Ribbon */
+    .stats-ribbon {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card:hover {
+      border-color: var(--border-accent);
+      transform: translateY(-2px);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: baseline;
+      gap: 0.4rem;
+    }
+
+    .stat-sub {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    /* Tabs Navigation */
+    .tabs-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.25rem;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.65rem 1.15rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: var(--transition);
+      position: relative;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab-btn.active {
+      color: #ffffff;
+      font-weight: 600;
+      background: var(--primary-glow);
+    }
+
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -0.35rem;
+      left: 10%;
+      width: 80%;
+      height: 2px;
+      background: var(--primary);
+      border-radius: 2px;
+      box-shadow: 0 0 10px var(--primary);
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Queue & Cards Table */
+    .table-container {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .table-toolbar {
+      padding: 1rem 1.25rem;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .search-box {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.45rem 0.85rem;
+      color: var(--text-main);
+      font-size: 0.85rem;
+      width: 260px;
+      outline: none;
+      transition: var(--transition);
+    }
+
+    .search-box:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-glow);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 500;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: var(--transition);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      box-shadow: 0 0 12px var(--primary-glow);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-accent);
+    }
+
+    .btn-sm {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.75rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text-muted);
+      font-weight: 600;
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    td {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .sample-name-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .sample-title {
+      font-weight: 600;
+      color: #ffffff;
+      font-size: 0.95rem;
+    }
+
+    .sample-sub {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Status Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-receiving {
+      background: rgba(6, 182, 212, 0.15);
+      color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+
+    .badge-queued {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .badge-processing {
+      background: rgba(99, 102, 241, 0.15);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+    }
+
+    .badge-uploading {
+      background: rgba(14, 165, 233, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(14, 165, 233, 0.3);
+    }
+
+    .badge-completed {
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge-error {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .badge-duplicate {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .badge-locked {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    /* Filter Pills Bar */
+    .filter-pills-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+      width: 100%;
+    }
+
+    .filter-pill {
+      background: var(--bg-surface-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      padding: 0.35rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: var(--transition);
+      user-select: none;
+    }
+
+    .filter-pill:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border-color: var(--border-accent);
+    }
+
+    .filter-pill.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary-hover);
+      box-shadow: 0 0 10px var(--primary-glow);
+    }
+
+    .filter-pill .pill-count {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 0.1rem 0.45rem;
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .filter-pill.pill-error {
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .filter-pill.pill-error:hover {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+    }
+
+    .filter-pill.pill-error.active {
+      background: var(--error);
+      border-color: var(--error);
+      color: white;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    }
+
+    .filter-pill.pill-error .pill-count.has-errors {
+      background: var(--error);
+      color: white;
+      animation: pulse 1.5s infinite;
+    }
+
+    .filter-pill.pill-warn {
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .filter-pill.pill-warn.active {
+      background: var(--warning);
+      border-color: var(--warning);
+      color: #111827;
+      font-weight: 600;
+    }
+
+    .error-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: var(--radius-sm);
+      padding: 0.4rem 0.7rem;
+      color: #fca5a5;
+      font-size: 0.76rem;
+      line-height: 1.3;
+      max-width: 320px;
+      word-break: break-word;
+    }
+
+    .error-box svg {
+      flex-shrink: 0;
+      stroke: #ef4444;
+    }
+
+    .lock-card-btn {
+      margin-top: 0.4rem;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.76rem;
+      width: 100%;
+      justify-content: center;
+    }
+
+    /* Live Progress Bar in Table */
+    .progress-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      min-width: 180px;
+    }
+
+    .progress-bar-bg {
+      height: 6px;
+      background: var(--bg-surface-elevated);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--cyan));
+      border-radius: 9999px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .progress-text {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Terminal Logs Component */
+    .terminal-container {
+      background: #07090e;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      height: 620px;
+      overflow: hidden;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .terminal-header {
+      background: #0d1117;
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .terminal-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .terminal-body {
+      flex: 1;
+      padding: 1rem;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.6;
+      background: #07090e;
+    }
+
+    .log-line {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.15rem 0;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .log-time {
+      color: var(--text-dim);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .log-tag {
+      font-weight: 600;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .log-tag-info { color: #60a5fa; }
+    .log-tag-success { color: #34d399; }
+    .log-tag-warn { color: #fbbf24; }
+    .log-tag-error { color: #f87171; }
+    .log-tag-vips { color: #c084fc; }
+    .log-tag-rclone { color: #38bdf8; }
+
+    .log-msg {
+      color: #e5e7eb;
+    }
+
+    /* Configuration Panel */
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .config-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .config-card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.75rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .form-label {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .form-input {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 0.85rem;
+      color: var(--text-main);
+      font-size: 0.85rem;
+      font-family: 'JetBrains Mono', monospace;
+      outline: none;
+      transition: var(--transition);
+    }
+
+    .form-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-glow);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .toggle-title {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-main);
+    }
+
+    .toggle-desc {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    /* Switch Component */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+      transition: .3s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--primary);
+      border-color: var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-accent);
+      color: white;
+      padding: 0.75rem 1.25rem;
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.85rem;
+      z-index: 9999;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Empty state */
+    .empty-state {
+      padding: 3.5rem 1.5rem;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      fill: var(--text-dim);
+      margin-bottom: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand-section">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Servidor de Descarga & Procesamiento IA</div>
+        <div class="brand-subtitle">Analitik Vision • Core WSI & S3 Pipeline</div>
+      </div>
+    </div>
+
+    <div class="header-badges">
+      <div class="status-badge" title="Servidor HTTP para la IA">
+        <span class="status-dot active" id="dot-http"></span>
+        <span>Receptor IA : <strong id="lbl-http-port">8080</strong></span>
+      </div>
+      <div class="status-badge" title="Motor LibVips / WebP">
+        <span class="status-dot active" id="dot-vips"></span>
+        <span id="lbl-vips">PyVIPS Listo</span>
+      </div>
+      <div class="status-badge" title="Sincronizador S3 Rclone">
+        <span class="status-dot active" id="dot-s3"></span>
+        <span id="lbl-s3">S3 Activo</span>
+      </div>
+      <div class="status-badge" title="Inicio con Windows">
+        <span class="status-dot" id="dot-autostart"></span>
+        <span id="lbl-autostart">Autoarranque</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main>
+    <!-- Ribbon Statistics: 3 Contadores + Candado IA -->
+    <div class="stats-ribbon">
+      <!-- 1. Descargadas (Integrado: imagenes_escaner -> D:\tiff -> imagenes_analizadas) -->
+      <div class="stat-card">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span class="stat-label">1. Descargadas (TIFF IA)</span>
+          <span class="badge badge-completed" id="stat-dl-badge" style="font-size: 0.68rem;">AUTO ON</span>
+        </div>
+        <div class="stat-value" id="stat-downloaded">0</div>
+        <span class="stat-sub" id="stat-dl-status">bioscan:imagenes_escaner → D:\tiff</span>
+        <button class="btn btn-secondary btn-sm lock-card-btn" onclick="triggerTiffDownloadNow()" style="margin-top: 0.35rem;">
+          ⬇️ Buscar y Descargar TIFFs
+        </button>
+      </div>
+
+      <!-- 2. Procesadas -->
+      <div class="stat-card">
+        <span class="stat-label">2. Procesadas (Histórico)</span>
+        <div class="stat-value" style="color: var(--cyan);" id="stat-processed">0</div>
+        <span class="stat-sub" id="stat-pending">0 pendientes de procesar</span>
+      </div>
+
+      <!-- 3. Cargadas en Servidor -->
+      <div class="stat-card">
+        <span class="stat-label">3. Cargadas en Servidor</span>
+        <div class="stat-value" style="color: var(--success);" id="stat-server-uploaded">0</div>
+        <span class="stat-sub">Carpetas en bioscan:/resultados_IA</span>
+      </div>
+
+      <!-- 4. Candado IA & Cupo -->
+      <div class="stat-card" id="card-candado">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span class="stat-label">Candado IA / Control</span>
+          <span class="badge badge-completed" id="stat-lock-badge">🔓 LIBRE</span>
+        </div>
+        <div class="stat-value" style="font-size: 1.15rem; margin-top: 0.2rem;" id="stat-lock-quota">Cupo: Sin límite</div>
+        <button class="btn btn-secondary btn-sm lock-card-btn" id="btn-quick-lock" onclick="toggleUploadLock()">
+          🔒 Bloquear Subidas
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs Header -->
+    <div class="tabs-header">
+      <button class="tab-btn active" onclick="switchTab('queue')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        Cola de Procesamiento
+      </button>
+
+      <button class="tab-btn" onclick="switchTab('history')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        Historial & Clasificados
+      </button>
+
+      <button class="tab-btn" onclick="switchTab('logs')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+        Terminal de Eventos en Vivo
+      </button>
+
+      <button class="tab-btn" onclick="switchTab('config')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        Configuración
+      </button>
+    </div>
+
+    <!-- TAB 1: COLA DE PROCESAMIENTO -->
+    <div id="tab-queue" class="tab-pane active">
+      <div class="table-container">
+        <div class="table-toolbar">
+          <div style="display: flex; flex-direction: column; gap: 0.5rem; width: 100%;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+              <input type="text" class="search-box" id="search-queue" placeholder="Buscar lámina en cola..." onkeyup="filterQueueTable()">
+              <div class="toolbar-actions">
+                <button class="btn btn-secondary btn-sm" onclick="fetchQueue()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  Actualizar
+                </button>
+                <button class="btn btn-primary btn-sm" onclick="scanFolderNow()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  Escanear D:\server Ahora
+                </button>
+              </div>
+            </div>
+
+            <!-- Filtros Rápidos de Cola -->
+            <div class="filter-pills-bar">
+              <button class="filter-pill active" id="pill-all" onclick="setQueueFilter('ALL')">
+                Todas <span id="cnt-queue-all" class="pill-count">0</span>
+              </button>
+              <button class="filter-pill pill-error" id="pill-error" onclick="setQueueFilter('ERROR')">
+                ⚠️ Solo Errores <span id="cnt-queue-errors" class="pill-count">0</span>
+              </button>
+              <button class="filter-pill" id="pill-active" onclick="setQueueFilter('ACTIVE')">
+                ⚡ En Proceso <span id="cnt-queue-active" class="pill-count">0</span>
+              </button>
+              <button class="filter-pill" id="pill-completed" onclick="setQueueFilter('COMPLETED')">
+                ✓ Completadas <span id="cnt-queue-completed" class="pill-count">0</span>
+              </button>
+              <button class="filter-pill pill-warn" id="pill-duplicate" onclick="setQueueFilter('DUPLICATE')">
+                ⚠️ Duplicados <span id="cnt-queue-duplicates" class="pill-count">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Muestra</th>
+              <th>Estado</th>
+              <th>Progreso / Error</th>
+              <th>Células / Archivos</th>
+              <th>Tiempo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="queue-tbody">
+            <!-- Dynamic rows -->
+          </tbody>
+        </table>
+
+        <div id="queue-empty" class="empty-state" style="display: none;">
+          <svg viewBox="0 0 24 24">
+            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <p id="queue-empty-msg">No hay láminas en este filtro.</p>
+          <small style="color: var(--text-dim);">El servidor está escuchando en el puerto 8080 para recibir nuevas muestras de la IA.</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: HISTORIAL & CLASIFICADOS -->
+    <div id="tab-history" class="tab-pane">
+      <div class="table-container">
+        <div class="table-toolbar">
+          <div style="display: flex; flex-direction: column; gap: 0.5rem; width: 100%;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+              <input type="text" class="search-box" id="search-history" placeholder="Buscar en historial..." onkeyup="filterHistoryTable()">
+              <div class="toolbar-actions">
+                <button class="btn btn-secondary btn-sm" onclick="fetchHistory()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  Recargar Historial
+                </button>
+              </div>
+            </div>
+
+            <!-- Filtros Rápidos de Historial -->
+            <div class="filter-pills-bar">
+              <button class="filter-pill active" id="hpill-all" onclick="setHistoryFilter('ALL')">
+                Histórico Completo <span id="cnt-hist-all" class="pill-count">0</span>
+              </button>
+              <button class="filter-pill pill-error" id="hpill-error" onclick="setHistoryFilter('ERROR')">
+                ⚠️ Fallos Históricos <span id="cnt-hist-errors" class="pill-count">0</span>
+              </button>
+              <button class="filter-pill pill-warn" id="hpill-duplicate" onclick="setHistoryFilter('DUPLICATE')">
+                ⚠️ Duplicados <span id="cnt-hist-duplicates" class="pill-count">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+              Recargar Historial
+            </button>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Muestra</th>
+              <th>Fecha de Clasificación</th>
+              <th>Células Detectadas</th>
+              <th>Frames WebP</th>
+              <th>Estado S3</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <!-- Dynamic rows -->
+          </tbody>
+        </table>
+
+        <div id="history-empty" class="empty-state" style="display: none;">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+          </svg>
+          <p>Aún no hay muestras clasificadas registradas.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: TERMINAL DE EVENTOS -->
+    <div id="tab-logs" class="tab-pane">
+      <div class="terminal-container">
+        <div class="terminal-header">
+          <div class="terminal-title">
+            <span style="color: var(--cyan);">●</span> live_ai_pipeline_stream.log
+          </div>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <label style="font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem; cursor: pointer;">
+              <input type="checkbox" id="chk-autoscroll" checked> Auto-scroll
+            </label>
+            <button class="btn btn-secondary btn-sm" onclick="clearLogs()">Limpiar Consola</button>
+          </div>
+        </div>
+        <div class="terminal-body" id="terminal-body">
+          <!-- Live log lines -->
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: CONFIGURACIÓN -->
+    <div id="tab-config" class="tab-pane">
+      <div class="config-grid">
+        <!-- Tarjeta Servidor & Puertos -->
+        <div class="config-card">
+          <div class="config-card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+              <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+              <line x1="6" y1="6" x2="6.01" y2="6"></line>
+              <line x1="6" y1="18" x2="6.01" y2="18"></line>
+            </svg>
+            Servidor HTTP Receptor & Dashboard
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Puerto Receptor IA (Entrada de la IA):</label>
+            <input type="number" class="form-input" id="cfg-receiver-port" value="8080">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Puerto Dashboard Web (Esta Interfaz):</label>
+            <input type="number" class="form-input" id="cfg-dashboard-port" value="5050">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Directorio de Entrada (CARPETA_ENTRADA):</label>
+            <input type="text" class="form-input" id="cfg-input-dir" value="D:\server">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Directorio de Clasificados (CARPETA_SALIDA):</label>
+            <input type="text" class="form-input" id="cfg-output-dir" value="D:\clasificados">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Directorio Local de Descarga TIFF (TIFF_DOWNLOAD_DIR):</label>
+            <input type="text" class="form-input" id="cfg-tiff-download-dir" value="D:\tiff">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Tiempo de Estabilidad de Carga (Segundos):</label>
+            <input type="number" class="form-input" id="cfg-stability-sec" value="30">
+          </div>
+        </div>
+
+        <!-- Tarjeta Rclone S3 & VIPS -->
+        <div class="config-card">
+          <div class="config-card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+            </svg>
+            Sincronización S3 & Motor VIPS
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Ejecutable Rclone (RCLONE_EXE):</label>
+            <input type="text" class="form-input" id="cfg-rclone-exe" value="C:\rclone\rclone.exe">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Destino Remoto S3 / Resultados IA (RCLONE_REMOTE):</label>
+            <input type="text" class="form-input" id="cfg-rclone-remote" value="bioscan:resultados_IA">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Origen Remoto de Escáner IA (RCLONE_SCANNER_REMOTE):</label>
+            <input type="text" class="form-input" id="cfg-rclone-scanner-remote" value="bioscan:imagenes_escaner">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Destino Remoto Analizadas post-descarga (RCLONE_ANALYZED_REMOTE):</label>
+            <input type="text" class="form-input" id="cfg-rclone-analyzed-remote" value="bioscan:imagenes_analizadas">
+          </div>
+
+          <div class="toggle-row" style="margin-bottom: 0.75rem;">
+            <div class="toggle-info">
+              <span class="toggle-title">Descarga Automática de TIFFs (Unificada con Candado FTP)</span>
+              <span class="toggle-desc">Descarga .tiff de imagenes_escaner a D:\tiff y mueve a imagenes_analizadas sin chocar con subidas</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-auto-download-tiffs" checked onchange="toggleAutoDownloadTiffs(this.checked)">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Ruta Binarios LibVIPS (VIPS_BIN):</label>
+            <input type="text" class="form-input" id="cfg-vips-bin" value="C:\vips\bin">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Días de Retención Local (Auto-limpieza D:\server):</label>
+            <input type="number" class="form-input" id="cfg-retention-days" value="30">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Zona Transformación (TZC) - Ancho (px, Campo 10x ≈ 7168 a 0.28µm):</label>
+            <input type="number" class="form-input" id="cfg-tzc-width" value="7168">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Zona Transformación (TZC) - Alto (px, Campo 10x ≈ 7168 a 0.28µm):</label>
+            <input type="number" class="form-input" id="cfg-tzc-height" value="7168">
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <span class="toggle-title">Iniciar automáticamente con Windows</span>
+              <span class="toggle-desc">Registra la aplicación en el arranque del sistema</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-autostart" onchange="toggleAutoStart(this.checked)">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Tarjeta Candado IA & Cuota de Escaneos -->
+        <div class="config-card">
+          <div class="config-card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Candado de Subida & Control de Escaneos IA
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <span class="toggle-title">Candado de Subida IA (Bloquear envíos)</span>
+              <span class="toggle-desc">Pausa de inmediato la subida de clasificados a S3/servidor</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-upload-locked" onchange="onLockToggleChanged(this.checked)">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Cupo / Límite Máximo de Subidas IA (0 = Sin límite):</label>
+            <input type="number" class="form-input" id="cfg-max-ai-uploads" value="0">
+            <small style="color: var(--text-dim); font-size: 0.75rem;">Al alcanzar este número de escaneos, el candado se activará automáticamente.</small>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Destino Remoto de Resultados (Servidor):</label>
+            <input type="text" class="form-input" id="cfg-rclone-results-remote" value="bioscan:/resultados_IA">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Ruta Base de Datos Bridge (scans_db.sqlite):</label>
+            <input type="text" class="form-input" id="cfg-bridge-db-path" value="scans_db.sqlite">
+          </div>
+
+          <button class="btn btn-primary" onclick="saveConfig()" style="margin-top: 1rem;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            Guardar Configuración
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toast-msg">Operación completada exitosamente</span>
+  </div>
+
+  <script>
+    let ws = null;
+    let queueData = [];
+    let historyData = [];
+    let currentQueueFilter = 'ALL';
+    let currentHistoryFilter = 'ALL';
+    let isUploadLocked = false;
+    let maxUploadQuota = 0;
+
+    // Tabs navigation
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+
+      const targetBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
+      if (targetBtn) targetBtn.classList.add('active');
+
+      const targetPane = document.getElementById(`tab-${tabId}`);
+      if (targetPane) targetPane.classList.add('active');
+
+      if (tabId === 'history') fetchHistory();
+      if (tabId === 'config') loadConfig();
+    }
+
+    // Toast notification
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.innerText = msg;
+      toast.style.borderColor = isError ? 'var(--error)' : 'var(--border-accent)';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    // Connect WebSocket
+    function connectWS() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/logs`;
+
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        addLogLine("INFO", "Conectado al bus de eventos y logs en vivo.");
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'log') {
+            addLogLine(data.level, data.message, data.timestamp);
+          } else if (data.type === 'queue_update') {
+            renderQueue(data.queue);
+            updateStats(data.stats);
+          } else if (data.type === 'status_update') {
+            updateStatusBadges(data.status);
+          } else if (data.type === 'duplicate_alert') {
+            showToast(`⚠️ ALERTA: Muestra duplicada recibida: ${data.sample_name}`, true);
+          }
+        } catch (e) {
+          console.error("Error al procesar mensaje WS:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        setTimeout(connectWS, 2500);
+      };
+    }
+
+    // Terminal log line renderer
+    function addLogLine(level, msg, timestamp) {
+      const terminal = document.getElementById('terminal-body');
+      const timeStr = timestamp || new Date().toLocaleTimeString();
+
+      let tagClass = 'log-tag-info';
+      if (level === 'SUCCESS') tagClass = 'log-tag-success';
+      if (level === 'WARNING' || level === 'WARN') tagClass = 'log-tag-warn';
+      if (level === 'ERROR') tagClass = 'log-tag-error';
+      if (level === 'VIPS') tagClass = 'log-tag-vips';
+      if (level === 'RCLONE') tagClass = 'log-tag-rclone';
+
+      const div = document.createElement('div');
+      div.className = 'log-line';
+      div.innerHTML = `
+        <span class="log-time">[${timeStr}]</span>
+        <span class="log-tag ${tagClass}">[${level}]</span>
+        <span class="log-msg">${escapeHtml(msg)}</span>
+      `;
+
+      terminal.appendChild(div);
+
+      if (document.getElementById('chk-autoscroll').checked) {
+        terminal.scrollTop = terminal.scrollHeight;
+      }
+    }
+
+    function clearLogs() {
+      document.getElementById('terminal-body').innerHTML = '';
+      addLogLine("INFO", "Terminal limpiada.");
+    }
+
+    function escapeHtml(text) {
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+      return String(text || '').replace(/[&<>"']/g, m => map[m]);
+    }
+
+    // Filtros de Cola
+    function setQueueFilter(filter) {
+      currentQueueFilter = filter;
+      document.querySelectorAll('#tab-queue .filter-pill').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.querySelector(`#tab-queue button[onclick*="${filter}"]`);
+      if (activeBtn) activeBtn.classList.add('active');
+      renderQueue(queueData);
+    }
+
+    function setHistoryFilter(filter) {
+      currentHistoryFilter = filter;
+      document.querySelectorAll('#tab-history .filter-pill').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.querySelector(`#tab-history button[onclick*="${filter}"]`);
+      if (activeBtn) activeBtn.classList.add('active');
+      renderHistory(historyData);
+    }
+
+    // Fetch and render Queue
+    async function fetchQueue() {
+      try {
+        const res = await fetch('/api/queue');
+        const data = await res.json();
+        queueData = data.items || [];
+        renderQueue(queueData);
+        if (data.stats) updateStats(data.stats);
+      } catch (err) {
+        console.error("Error al cargar cola:", err);
+      }
+    }
+
+    function renderQueue(items) {
+      queueData = items || [];
+      const tbody = document.getElementById('queue-tbody');
+      const emptyMsg = document.getElementById('queue-empty');
+      const searchTxt = (document.getElementById('search-queue').value || '').toLowerCase();
+
+      // Conteo de pills
+      const cntAll = queueData.length;
+      const cntErrors = queueData.filter(i => i.status === 'ERROR' || !!i.error).length;
+      const cntActive = queueData.filter(i => ['RECEIVING', 'QUEUED', 'PROCESSING', 'UPLOADING'].includes(i.status)).length;
+      const cntCompleted = queueData.filter(i => i.status === 'COMPLETED').length;
+      const cntDuplicates = queueData.filter(i => !!i.is_duplicate).length;
+
+      document.getElementById('cnt-queue-all').innerText = cntAll;
+      const errPillCount = document.getElementById('cnt-queue-errors');
+      errPillCount.innerText = cntErrors;
+      if (cntErrors > 0) {
+        errPillCount.classList.add('has-errors');
+      } else {
+        errPillCount.classList.remove('has-errors');
+      }
+
+      document.getElementById('cnt-queue-active').innerText = cntActive;
+      document.getElementById('cnt-queue-completed').innerText = cntCompleted;
+      document.getElementById('cnt-queue-duplicates').innerText = cntDuplicates;
+
+      // Filtrado
+      let filtered = queueData.filter(i => {
+        // Filtro de texto
+        if (searchTxt && !(i.name || '').toLowerCase().includes(searchTxt)) {
+          return false;
+        }
+        // Filtro por categoría
+        if (currentQueueFilter === 'ERROR') {
+          return i.status === 'ERROR' || !!i.error;
+        } else if (currentQueueFilter === 'ACTIVE') {
+          return ['RECEIVING', 'QUEUED', 'PROCESSING', 'UPLOADING'].includes(i.status);
+        } else if (currentQueueFilter === 'COMPLETED') {
+          return i.status === 'COMPLETED';
+        } else if (currentQueueFilter === 'DUPLICATE') {
+          return !!i.is_duplicate;
+        }
+        return true;
+      });
+
+      if (!filtered || filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyMsg.style.display = 'block';
+        document.getElementById('queue-empty-msg').innerText = 
+          currentQueueFilter === 'ERROR' ? '¡Excelente! No hay láminas con errores actualmente.' : 'No hay láminas para mostrar en este filtro.';
+        return;
+      }
+
+      emptyMsg.style.display = 'none';
+      tbody.innerHTML = filtered.map(item => {
+        let badgeClass = 'badge-queued';
+        let statusText = item.status;
+
+        if (item.status === 'RECEIVING') {
+          badgeClass = 'badge-receiving';
+          statusText = 'Recibiendo';
+        } else if (item.status === 'QUEUED') {
+          badgeClass = 'badge-queued';
+          statusText = 'En Cola';
+        } else if (item.status === 'PROCESSING') {
+          badgeClass = 'badge-processing';
+          statusText = 'Cortando WebP';
+        } else if (item.status === 'UPLOADING') {
+          badgeClass = 'badge-uploading';
+          statusText = 'Subiendo S3';
+        } else if (item.status === 'COMPLETED') {
+          badgeClass = 'badge-completed';
+          statusText = 'Completado';
+        } else if (item.status === 'ERROR') {
+          badgeClass = 'badge-error';
+          statusText = 'Fallo';
+        }
+
+        const pct = item.progress_pct || 0;
+        const progressDetail = item.progress_text || (item.status === 'PROCESSING' ? `${pct}%` : '');
+        const isError = (item.status === 'ERROR' || !!item.error);
+
+        return `
+          <tr>
+            <td>
+              <div class="sample-name-cell">
+                <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                  <span class="sample-title">${escapeHtml(item.name)}</span>
+                  ${item.is_duplicate ? `<span class="badge badge-duplicate" title="Muestra duplicada recibida">⚠️ DUPLICADO</span>` : ''}
+                </div>
+                <span class="sample-sub">${escapeHtml(item.raw_folder || '')}</span>
+              </div>
+            </td>
+            <td>
+              <span class="badge ${badgeClass}">${statusText}</span>
+            </td>
+            <td>
+              ${isError ? `
+                <div class="error-box">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span>${escapeHtml(item.error || 'Error en procesamiento')}</span>
+                </div>
+              ` : `
+                <div class="progress-box">
+                  <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" style="width: ${pct}%"></div>
+                  </div>
+                  <div class="progress-text">
+                    <span>${escapeHtml(progressDetail)}</span>
+                    <span>${pct}%</span>
+                  </div>
+                </div>
+              `}
+            </td>
+            <td>
+              <div><strong>${item.cell_count || 0}</strong> células</div>
+              <small style="color: var(--text-dim);">${item.tile_count || 0} WebP tiles</small>
+            </td>
+            <td>
+              <span style="font-size: 0.8rem; color: var(--text-muted);">${item.elapsed || '-'}</span>
+            </td>
+            <td>
+              <div style="display: flex; gap: 0.4rem;">
+                ${isError ? `
+                  <button class="btn btn-primary btn-sm" onclick="retrySample('${escapeHtml(item.name)}')" title="Reintentar procesamiento">
+                    🔄 Reintentar
+                  </button>
+                ` : ''}
+                <button class="btn btn-secondary btn-sm" onclick="openFolder('${escapeHtml(item.name)}')" title="Abrir carpeta local">
+                  📁
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Actualización de los Contadores del Ribbon
+    function updateStats(stats) {
+      if (!stats) return;
+
+      // 1. Descargadas y Estado del Descargador TIFF
+      document.getElementById('stat-downloaded').innerText = stats.downloaded || 0;
+      if (stats.downloader) {
+        const dlStatusEl = document.getElementById('stat-dl-status');
+        const dlBadgeEl = document.getElementById('stat-dl-badge');
+        if (dlStatusEl) {
+          dlStatusEl.innerText = stats.downloader.status_text || 'bioscan:imagenes_escaner → D:\\tiff';
+        }
+        if (dlBadgeEl) {
+          if (stats.downloader.running) {
+            dlBadgeEl.className = 'badge badge-processing';
+            dlBadgeEl.innerText = '⬇️ ACTIVO';
+          } else if (stats.downloader.auto_enabled) {
+            dlBadgeEl.className = 'badge badge-completed';
+            dlBadgeEl.innerText = 'AUTO ON';
+          } else {
+            dlBadgeEl.className = 'badge badge-queued';
+            dlBadgeEl.innerText = 'PAUSADO';
+          }
+        }
+      }
+
+      // 2. Procesadas
+      document.getElementById('stat-processed').innerText = stats.processed || 0;
+      const pendingVal = stats.pending || 0;
+      document.getElementById('stat-pending').innerText = `${pendingVal} pendientes de procesar`;
+
+      // 3. Cargadas en Servidor
+      document.getElementById('stat-server-uploaded').innerText = stats.server_uploaded || 0;
+
+      // 4. Candado IA
+      const lockBadge = document.getElementById('stat-lock-badge');
+      const lockQuota = document.getElementById('stat-lock-quota');
+      const quickLockBtn = document.getElementById('btn-quick-lock');
+
+      if (stats.lock) {
+        isUploadLocked = !!stats.lock.locked;
+        maxUploadQuota = stats.lock.max_uploads || 0;
+        const uploadedCnt = stats.lock.uploaded || 0;
+
+        if (isUploadLocked) {
+          lockBadge.className = 'badge badge-locked';
+          lockBadge.innerText = '🔒 BLOQUEADO';
+          quickLockBtn.innerText = '🔓 Desbloquear Subidas';
+        } else if (maxUploadQuota > 0 && uploadedCnt >= maxUploadQuota) {
+          lockBadge.className = 'badge badge-locked';
+          lockBadge.innerText = '🔒 CUOTA LLENA';
+          quickLockBtn.innerText = '🔓 Desbloquear Subidas';
+        } else {
+          lockBadge.className = 'badge badge-completed';
+          lockBadge.innerText = '🔓 LIBRE';
+          quickLockBtn.innerText = '🔒 Bloquear Subidas';
+        }
+
+        if (maxUploadQuota > 0) {
+          lockQuota.innerText = `Cupo: ${uploadedCnt} / ${maxUploadQuota}`;
+        } else {
+          lockQuota.innerText = `Cupo: Sin límite (${uploadedCnt} subidos)`;
+        }
+
+        const cfgLockChk = document.getElementById('cfg-upload-locked');
+        if (cfgLockChk) cfgLockChk.checked = isUploadLocked;
+      }
+    }
+
+    function updateStatusBadges(status) {
+      if (!status) return;
+      document.getElementById('lbl-http-port').innerText = status.http_port || '8080';
+      
+      const vipsLbl = document.getElementById('lbl-vips');
+      const vipsDot = document.getElementById('dot-vips');
+      if (status.vips_ok) {
+        vipsLbl.innerText = `PyVIPS v${status.vips_version || '3.1'}`;
+        vipsDot.className = 'status-dot active';
+      } else {
+        vipsLbl.innerText = 'PyVIPS Error';
+        vipsDot.className = 'status-dot error';
+      }
+
+      const s3Dot = document.getElementById('dot-s3');
+      s3Dot.className = status.rclone_ok ? 'status-dot active' : 'status-dot error';
+      document.getElementById('lbl-s3').innerText = status.rclone_ok ? 'S3 Activo' : 'Rclone No Encontrado';
+
+      const autostartDot = document.getElementById('dot-autostart');
+      autostartDot.className = status.autostart ? 'status-dot active' : 'status-dot';
+      document.getElementById('lbl-autostart').innerText = status.autostart ? 'Autoarranque ON' : 'Autoarranque OFF';
+      const cfgAutoChk = document.getElementById('cfg-autostart');
+      if (cfgAutoChk) cfgAutoChk.checked = !!status.autostart;
+    }
+
+    // Candado Toggle
+    async function toggleUploadLock(forceVal) {
+      const nextLocked = (forceVal !== undefined) ? forceVal : !isUploadLocked;
+      try {
+        const res = await fetch('/api/lock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ locked: nextLocked })
+        });
+        const data = await res.json();
+        showToast(nextLocked ? "🔒 Candado activado: Subidas pausadas" : "🔓 Candado liberado: Subidas activas");
+        fetchQueue();
+      } catch (err) {
+        showToast("Error al modificar candado de subida", true);
+      }
+    }
+
+    function onLockToggleChanged(val) {
+      toggleUploadLock(val);
+    }
+
+    async function triggerTiffDownloadNow() {
+      try {
+        const res = await fetch('/api/download/trigger', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || "Búsqueda y descarga de TIFFs iniciada.");
+        fetchQueue();
+      } catch (err) {
+        showToast("Error al iniciar descarga de TIFFs", true);
+      }
+    }
+
+    async function toggleAutoDownloadTiffs(enabled) {
+      try {
+        const res = await fetch('/api/download/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+        const data = await res.json();
+        showToast(enabled ? "Descarga automática de TIFFs habilitada" : "Descarga automática de TIFFs pausada");
+        fetchQueue();
+      } catch (err) {
+        showToast("Error cambiando descarga automática", true);
+      }
+    }
+
+    // Actions
+    async function scanFolderNow() {
+      try {
+        const res = await fetch('/api/scan', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || "Escaneo iniciado.");
+        fetchQueue();
+      } catch (err) {
+        showToast("Error al solicitar escaneo", true);
+      }
+    }
+
+    async function retrySample(name) {
+      try {
+        const res = await fetch(`/api/retry/${encodeURIComponent(name)}`, { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || `Muestra ${name} re-encolada.`);
+        fetchQueue();
+      } catch (err) {
+        showToast("Error al reintentar muestra", true);
+      }
+    }
+
+    async function openFolder(name) {
+      try {
+        await fetch(`/api/open_folder/${encodeURIComponent(name)}`, { method: 'POST' });
+      } catch (err) {
+        console.error("Error abriendo carpeta:", err);
+      }
+    }
+
+    // History (Leído desde ai_history.sqlite)
+    async function fetchHistory() {
+      try {
+        const res = await fetch('/api/history');
+        const data = await res.json();
+        historyData = data.items || [];
+        renderHistory(historyData);
+      } catch (err) {
+        console.error("Error al cargar historial:", err);
+      }
+    }
+
+    function renderHistory(items) {
+      historyData = items || [];
+      const tbody = document.getElementById('history-tbody');
+      const emptyMsg = document.getElementById('history-empty');
+      const searchTxt = (document.getElementById('search-history').value || '').toLowerCase();
+
+      // Conteos
+      const cntAll = historyData.length;
+      const cntErrors = historyData.filter(i => i.status === 'ERROR' || !!i.error_message).length;
+      const cntDuplicates = historyData.filter(i => !!i.is_duplicate).length;
+
+      document.getElementById('cnt-hist-all').innerText = cntAll;
+      document.getElementById('cnt-hist-errors').innerText = cntErrors;
+      document.getElementById('cnt-hist-duplicates').innerText = cntDuplicates;
+
+      let filtered = historyData.filter(i => {
+        const itemName = i.sample_name || i.name || '';
+        if (searchTxt && !itemName.toLowerCase().includes(searchTxt)) {
+          return false;
+        }
+        if (currentHistoryFilter === 'ERROR') {
+          return i.status === 'ERROR' || !!i.error_message;
+        } else if (currentHistoryFilter === 'DUPLICATE') {
+          return !!i.is_duplicate;
+        }
+        return true;
+      });
+
+      if (!filtered || filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyMsg.style.display = 'block';
+        return;
+      }
+
+      emptyMsg.style.display = 'none';
+      tbody.innerHTML = filtered.map(item => {
+        const isError = (item.status === 'ERROR' || !!item.error_message);
+        const sName = item.sample_name || item.name || '-';
+        const sDate = item.processed_at || item.date || '-';
+        return `
+          <tr>
+            <td>
+              <div class="sample-name-cell">
+                <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                  <span class="sample-title">${escapeHtml(sName)}</span>
+                  ${item.is_duplicate ? `<span class="badge badge-duplicate">⚠️ DUPLICADO</span>` : ''}
+                </div>
+              </div>
+            </td>
+            <td>${escapeHtml(sDate)}</td>
+            <td><strong>${item.cell_count || 0}</strong></td>
+            <td>${item.tile_count || 0} frames</td>
+            <td>
+              ${isError ? `
+                <div class="error-box">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span>${escapeHtml(item.error_message || 'Fallo histórico')}</span>
+                </div>
+              ` : `
+                <span class="badge badge-completed">Completado S3</span>
+              `}
+            </td>
+            <td>
+              <div style="display: flex; gap: 0.4rem;">
+                ${isError ? `
+                  <button class="btn btn-primary btn-sm" onclick="retrySample('${escapeHtml(sName)}')">
+                    🔄 Reintentar
+                  </button>
+                ` : ''}
+                <button class="btn btn-secondary btn-sm" onclick="openFolder('${escapeHtml(sName)}')">
+                  Ver Archivos
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Config
+    async function loadConfig() {
+      try {
+        const res = await fetch('/api/config');
+        const cfg = await res.json();
+        document.getElementById('cfg-receiver-port').value = cfg.receiver_port || 8080;
+        document.getElementById('cfg-dashboard-port').value = cfg.dashboard_port || 5050;
+        document.getElementById('cfg-input-dir').value = cfg.input_dir || 'D:\\server';
+        document.getElementById('cfg-output-dir').value = cfg.output_dir || 'D:\\clasificados';
+        document.getElementById('cfg-tiff-download-dir').value = cfg.tiff_download_dir || 'D:\\tiff';
+        document.getElementById('cfg-stability-sec').value = cfg.stability_seconds || 30;
+        document.getElementById('cfg-rclone-exe').value = cfg.rclone_exe || 'C:\\rclone\\rclone.exe';
+        document.getElementById('cfg-rclone-remote').value = cfg.rclone_remote || 'bioscan:resultados_IA';
+        document.getElementById('cfg-rclone-scanner-remote').value = cfg.rclone_scanner_remote || 'bioscan:imagenes_escaner';
+        document.getElementById('cfg-rclone-analyzed-remote').value = cfg.rclone_analyzed_remote || 'bioscan:imagenes_analizadas';
+        document.getElementById('cfg-auto-download-tiffs').checked = cfg.auto_download_tiffs !== false;
+        document.getElementById('cfg-rclone-results-remote').value = cfg.rclone_results_remote || 'bioscan:resultados_IA';
+        document.getElementById('cfg-bridge-db-path').value = cfg.bridge_db_path || 'scans_db.sqlite';
+        document.getElementById('cfg-vips-bin').value = cfg.vips_bin || 'C:\\vips\\bin';
+        document.getElementById('cfg-retention-days').value = cfg.retention_days || 30;
+        document.getElementById('cfg-autostart').checked = !!cfg.autostart;
+        document.getElementById('cfg-upload-locked').checked = !!cfg.upload_locked;
+        document.getElementById('cfg-max-ai-uploads').value = cfg.max_ai_uploads || 0;
+        document.getElementById('cfg-tzc-width').value = cfg.tzc_frame_width || 7168;
+        document.getElementById('cfg-tzc-height').value = cfg.tzc_frame_height || 7168;
+      } catch (err) {
+        console.error("Error cargando configuración:", err);
+      }
+    }
+
+    async function saveConfig() {
+      const payload = {
+        receiver_port: parseInt(document.getElementById('cfg-receiver-port').value, 10),
+        dashboard_port: parseInt(document.getElementById('cfg-dashboard-port').value, 10),
+        input_dir: document.getElementById('cfg-input-dir').value,
+        output_dir: document.getElementById('cfg-output-dir').value,
+        tiff_download_dir: document.getElementById('cfg-tiff-download-dir').value,
+        stability_seconds: parseInt(document.getElementById('cfg-stability-sec').value, 10),
+        rclone_exe: document.getElementById('cfg-rclone-exe').value,
+        rclone_remote: document.getElementById('cfg-rclone-remote').value,
+        rclone_scanner_remote: document.getElementById('cfg-rclone-scanner-remote').value,
+        rclone_analyzed_remote: document.getElementById('cfg-rclone-analyzed-remote').value,
+        auto_download_tiffs: document.getElementById('cfg-auto-download-tiffs').checked,
+        rclone_results_remote: document.getElementById('cfg-rclone-results-remote').value,
+        bridge_db_path: document.getElementById('cfg-bridge-db-path').value,
+        vips_bin: document.getElementById('cfg-vips-bin').value,
+        retention_days: parseInt(document.getElementById('cfg-retention-days').value, 10),
+        autostart: document.getElementById('cfg-autostart').checked,
+        upload_locked: document.getElementById('cfg-upload-locked').checked,
+        max_ai_uploads: parseInt(document.getElementById('cfg-max-ai-uploads').value || 0, 10),
+        tzc_frame_width: parseInt(document.getElementById('cfg-tzc-width').value || 7168, 10),
+        tzc_frame_height: parseInt(document.getElementById('cfg-tzc-height').value || 7168, 10)
+      };
+
+      try {
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showToast(data.message || "Configuración guardada exitosamente.");
+        fetchQueue();
+      } catch (err) {
+        showToast("Error al guardar configuración", true);
+      }
+    }
+
+    async function toggleAutoStart(enabled) {
+      try {
+        const res = await fetch('/api/autostart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+        const data = await res.json();
+        showToast(data.message || (enabled ? "Autoarranque habilitado" : "Autoarranque deshabilitado"));
+      } catch (err) {
+        showToast("Error cambiando autoarranque", true);
+      }
+    }
+
+    // Filter tables by text input
+    function filterQueueTable() {
+      renderQueue(queueData);
+    }
+
+    function filterHistoryTable() {
+      renderHistory(historyData);
+    }
+
+    // Init
+    window.onload = () => {
+      connectWS();
+      fetchQueue();
+      loadConfig();
+      setInterval(fetchQueue, 5000);
+    };
+  </script>
+</body>
+</html>

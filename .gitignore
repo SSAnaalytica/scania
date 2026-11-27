@@ -1,0 +1,15 @@
+# PyInstaller build & distribution artifacts
+build/
+dist/
+
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local storage, databases & backups
+dev_storage/
+*.sqlite
+*.db
+*.bak
+*.old.exe
